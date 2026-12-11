@@ -19,8 +19,10 @@ object Spacing {
 }
 
 object Radius {
+    val chip = 10.dp
     val card = 16.dp
     val sheet = 20.dp
+    val player = 22.dp
     val pill = 50
 }
 
