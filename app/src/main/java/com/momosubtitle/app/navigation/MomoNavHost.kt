@@ -11,6 +11,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,8 +46,13 @@ enum class TopLevelDestination(val route: String, val label: String, val icon: I
 }
 
 @Composable
-fun MomoRoot() {
+fun MomoRoot(initialMediaUri: String? = null) {
     val navController = rememberNavController()
+
+    // Opened from the share sheet or "Open with": land on Import with that file.
+    LaunchedEffect(initialMediaUri) {
+        if (!initialMediaUri.isNullOrBlank()) navController.navigate(Routes.IMPORT)
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val topLevel = TopLevelDestination.entries
@@ -88,6 +94,7 @@ fun MomoRoot() {
             composable(Routes.SETTINGS) { SettingsScreen() }
             composable(Routes.IMPORT) {
                 ImportScreen(
+                    incomingUri = initialMediaUri,
                     onStarted = { runId ->
                         navController.navigate(Routes.processing(runId)) { popUpTo(Routes.HOME) }
                     },
@@ -96,7 +103,11 @@ fun MomoRoot() {
             }
             composable(Routes.PROCESSING) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()
-                ProcessingScreen(runId = runId, onBack = { navController.popBackStack() })
+                ProcessingScreen(
+                    runId = runId,
+                    onBack = { navController.popBackStack() },
+                    onOpenStudio = { id -> navController.navigate(Routes.editor(id)) }
+                )
             }
             composable(Routes.EDITOR) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()

@@ -56,7 +56,10 @@ import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.storage.SafUtils
 import com.momosubtitle.core.translation.TranslationMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val LANGUAGES = listOf(
     "auto" to "Auto detect",
@@ -71,7 +74,8 @@ private val LANGUAGES = listOf(
 @Composable
 fun ImportScreen(
     onStarted: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    incomingUri: String? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -88,11 +92,88 @@ fun ImportScreen(
     }
     var error by remember { mutableStateOf<String?>(null) }
     var starting by remember { mutableStateOf(false) }
+    var preparing by remember { mutableStateOf(false) }
+    var autoStart by remember { mutableStateOf(false) }
 
     val modelRepo = remember { ModelRepository(context, Graph.settings) }
-    val installed = modelRepo.installedModels()
+    var installed by remember { mutableStateOf(modelRepo.installedModels()) }
 
     LaunchedEffect(Unit) { mode = settings?.defaultMode ?: "translate" }
+
+    // The model download runs in a foreground service, so the file can appear
+    // while this screen is open. Re-read the disk instead of trusting one snapshot.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = modelRepo.installedModels()
+            if (now.map { it.id } != installed.map { it.id }) installed = now
+            delay(2_000)
+        }
+    }
+
+    fun startRun() {
+        val uri = mediaUri ?: return
+        starting = true
+        error = null
+        scope.launch {
+            try {
+                val runId = Graph.jobController.createAndStartRun(
+                    ImportRequest(
+                        mediaUri = uri.toString(),
+                        displayName = mediaName ?: "media",
+                        modelId = modelId,
+                        mode = mode,
+                        language = language,
+                        chunkSeconds = chunkSeconds
+                    )
+                )
+                // Hand the run to the foreground service so it keeps
+                // running (with notification progress) in background.
+                Graph.transcription.start(context, runId)
+                starting = false
+                onStarted(runId)
+            } catch (t: Throwable) {
+                starting = false
+                error = t.message ?: "Failed to start"
+            }
+        }
+    }
+
+    // A file shared into the app from Gallery or another app: copy it into our
+    // own storage first (a share grant is transient), then start by itself.
+    LaunchedEffect(incomingUri) {
+        val incoming = incomingUri ?: return@LaunchedEffect
+        preparing = true
+        val source = Uri.parse(incoming)
+        val displayName = SafUtils.queryMeta(context, source)?.first ?: "shared media"
+        val target = withContext(Dispatchers.IO) {
+            val file = Graph.paths.importedMedia(displayName)
+            runCatching {
+                context.contentResolver.openInputStream(source)?.use { input ->
+                    file.outputStream().use { out -> input.copyTo(out) }
+                } ?: error("Could not read the shared file")
+            }.fold(
+                onSuccess = { file },
+                onFailure = { failure ->
+                    error = failure.message ?: "Could not read the shared file"
+                    null
+                }
+            )
+        }
+        if (target != null) {
+            mediaUri = Uri.fromFile(target)
+            mediaName = displayName
+            mediaSize = target.length()
+            autoStart = true
+        }
+        preparing = false
+    }
+
+    LaunchedEffect(autoStart, installed, mediaUri) {
+        if (autoStart && installed.isNotEmpty() && mediaUri != null && !starting) {
+            autoStart = false
+            startRun()
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -286,38 +367,36 @@ fun ImportScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+        if (installed.isEmpty() && mediaUri != null) {
+            Button(
+                enabled = !preparing,
+                onClick = {
+                    autoStart = true
+                    Graph.modelDownload.start(context, "base-q5_1")
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Download the 57 MB model and start")
+            }
+            Text(
+                "One tap. The model is downloaded once; everything after it runs offline.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         Button(
             enabled = mediaUri != null && installed.isNotEmpty() && !starting,
-            onClick = {
-                val uri = mediaUri ?: return@Button
-                starting = true
-                error = null
-                scope.launch {
-                    try {
-                        val runId = Graph.jobController.createAndStartRun(
-                            ImportRequest(
-                                mediaUri = uri.toString(),
-                                displayName = mediaName ?: "media",
-                                modelId = modelId,
-                                mode = mode,
-                                language = language,
-                                chunkSeconds = chunkSeconds
-                            )
-                        )
-                        // Hand the run to the foreground service so it keeps
-                        // running (with notification progress) in background.
-                        Graph.transcription.start(context, runId)
-                        starting = false
-                        onStarted(runId)
-                    } catch (t: Throwable) {
-                        starting = false
-                        error = t.message ?: "Failed to start"
-                    }
-                }
-            },
+            onClick = { startRun() },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (starting) "Starting…" else "Start transcription")
+            Text(
+                when {
+                    preparing -> "Preparing the file…"
+                    starting -> "Starting…"
+                    else -> "Start transcription"
+                }
+            )
         }
         Spacer(Modifier.height(32.dp))
     }

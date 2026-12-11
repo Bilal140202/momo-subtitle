@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
  * service (works in background), failed chunk reasons, live caption preview.
  */
 @Composable
-fun ProcessingScreen(runId: String, onBack: () -> Unit) {
+fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -> Unit) {
     val db = Graph.database
     val run by db.runDao().observe(runId).collectAsState(initial = null)
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
@@ -175,6 +175,11 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit) {
             }
 
             if (status == RunStatus.DONE || status == RunStatus.PARTIAL) {
+                Spacer(Modifier.height(Spacing.lg))
+                Button(
+                    onClick = { onOpenStudio(runId) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Open Studio — watch it and fix any line") }
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     "Export subtitles",

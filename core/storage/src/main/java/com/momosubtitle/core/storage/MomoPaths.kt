@@ -31,6 +31,16 @@ class MomoPaths(private val context: Context) {
 
     fun extractedWav(projectId: String): File = File(audioDir(projectId), "extracted.wav")
 
+    /**
+     * Media shared into the app from Gallery or another app is copied here
+     * first: a share grant is transient, and the pipeline may still be reading
+     * the file minutes later or after a restart.
+     */
+    fun importsDir(): File = File(root, "imports").apply { mkdirs() }
+
+    fun importedMedia(name: String): File =
+        File(importsDir(), "${newId()}-${name.substringAfterLast('/').ifBlank { "media" }}")
+
     fun chunkWav(projectId: String, index: Int): File =
         File(chunksDir(projectId), "chunk_%04d.wav".format(index))
 
