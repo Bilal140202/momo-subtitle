@@ -37,10 +37,13 @@ internal class CaptionOverlay(
     private val settingsHidden = buildSettings(0f)
 
     private fun buildSettings(alpha: Float): OverlaySettings {
+        // Media3 translates the overlay quad by minus the frame anchor, so a
+        // positive y here moves the caption DOWN the frame. A negative value put
+        // it near the top, which the emulator run caught.
         val anchorY = when (captionStyle.position) {
-            CaptionPosition.BOTTOM -> -0.62f
+            CaptionPosition.BOTTOM -> 0.62f
             CaptionPosition.MIDDLE -> 0f
-            CaptionPosition.TOP -> 0.62f
+            CaptionPosition.TOP -> -0.62f
         }
         return OverlaySettings.Builder()
             .setAlphaScale(alpha)
