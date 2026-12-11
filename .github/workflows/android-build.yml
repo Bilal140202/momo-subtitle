@@ -2,11 +2,14 @@ name: Android build
 
 on:
   push:
-    branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -109,9 +112,22 @@ jobs:
             set -e
             adb install -r apk/momo-subtitle-*-release.apk
             adb shell am start -W -n com.momosubtitle.app/.MainActivity
-            sleep 8
+            sleep 10
+            mkdir -p shots
+            adb exec-out screencap -p > shots/momo-subtitle-home.png
+            adb shell input tap $(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | awk '{print int($1*0.5)}') $(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | awk '{print int($1*0.9)}')
+            sleep 5
+            adb exec-out screencap -p > shots/momo-subtitle-second-screen.png
             adb shell pidof com.momosubtitle.app
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -60; exit 1; fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: momo-subtitle-screenshots
+          path: shots/
+          if-no-files-found: warn
 
   release:
     name: Publish the signed APK
