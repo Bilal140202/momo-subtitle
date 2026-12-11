@@ -100,7 +100,12 @@ class StudioTest {
 
         compose.onNodeWithText("Subtitle Studio").assertIsDisplayed()
 
+        // The captions arrive from a Room flow on another thread, so wait for
+        // them instead of assuming the first idle moment already has them.
         // Once over the video, once in the caption list.
+        compose.waitUntil(timeoutMillis = 20_000) {
+            compose.onAllNodesWithText(caption).fetchSemanticsNodes().size >= 2
+        }
         val shown = compose.onAllNodesWithText(caption).fetchSemanticsNodes().size
         assertTrue("caption should appear over the video and in the list, found $shown", shown >= 2)
 
