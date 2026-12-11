@@ -107,6 +107,12 @@ jobs:
           name: momo-subtitle-apks
           path: apk
 
+      - name: Reset adb before the emulator starts
+        run: |
+          adb kill-server || true
+          adb start-server || true
+          adb devices
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -125,6 +131,7 @@ jobs:
           # multi-line if/for blocks.
           script: |
             set -e
+            adb wait-for-device
             adb install -r apk/momo-subtitle-*-release.apk
             adb shell am start -W -n com.momosubtitle.app/.MainActivity
             sleep 10
