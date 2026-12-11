@@ -53,6 +53,7 @@ import com.momosubtitle.core.ui.OkGreen
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.WarnAmber
+import com.momosubtitle.feature.export.BurnInExportCard
 import com.momosubtitle.feature.export.SubtitleFileExporter
 import com.momosubtitle.feature.export.SubtitleFormat
 import kotlinx.coroutines.launch
@@ -198,6 +199,15 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (project != null && project.mediaUri.isNotBlank()) {
+                    Spacer(Modifier.height(Spacing.lg))
+                    BurnInExportCard(
+                        mediaUri = project.mediaUri,
+                        cues = cues(),
+                        projectName = project.name
+                    )
+                }
             }
 
             if (chunks.isNotEmpty()) {

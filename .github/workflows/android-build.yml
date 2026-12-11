@@ -59,6 +59,9 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      - name: Build the instrumented test APK
+        run: ./gradlew :app:assembleDebugAndroidTest --stacktrace
+
       - name: Build release APK
         run: ./gradlew :app:assembleRelease --stacktrace
 
@@ -79,6 +82,7 @@ jobs:
           name: momo-subtitle-apks
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
             momo-subtitle-*-release.apk
 
   emulator:
@@ -112,6 +116,41 @@ jobs:
             sleep 8
             adb shell pidof com.momosubtitle.app
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -60; exit 1; fi
+
+            # What a person actually sees, as pictures.
+            python3 scripts/ci/capture_screens.py screenshots
+
+            # Burn-in proof: the debug build plus the instrumented test, on this emulator.
+            adb install -r apk/app-debug.apk
+            adb install -r apk/app-debug-androidTest.apk
+            set +e
+            adb shell am instrument -w -r \
+              com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            set -e
+            if ! grep -qE "OK \([0-9]+ tests?\)" instrument.log; then
+              echo "::error::The burn-in instrumented test did not pass"
+              adb logcat -d | tail -200
+              exit 1
+            fi
+
+            # The exported video and the frames the test decoded, for a human to inspect.
+            mkdir -p artifacts/burnin
+            for f in burned.mp4 frame-early.png frame-late.png sample.mp4; do
+              adb exec-out run-as com.momosubtitle.app cat "files/burnin/$f" > "artifacts/burnin/$f" \
+                || echo "could not pull $f"
+            done
+            ls -l artifacts/burnin
+
+      - name: Upload what the emulator produced
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-evidence
+          path: |
+            screenshots/
+            artifacts/
+            instrument.log
+          if-no-files-found: warn
 
   release:
     name: Publish the signed APK
