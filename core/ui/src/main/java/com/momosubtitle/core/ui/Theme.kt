@@ -25,87 +25,76 @@ import androidx.compose.ui.unit.sp
  * tone, not shadow. Colour never carries meaning on its own: every status is
  * paired with a word.
  */
-private val DarkColors = darkColorScheme(
-    primary = MomoPurple,
+private val LightColors = lightColorScheme(
+    primary = IndigoPrimary,
     onPrimary = Color.White,
-    primaryContainer = MomoPurpleDark,
-    onPrimaryContainer = MomoPurpleLight,
-    secondary = MomoPink,
-    onSecondary = Color.White,
-    background = DarkSurface,
-    onBackground = Color.White,
-    surface = DarkSurface,
-    onSurface = Color.White,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = MomoPurpleLight,
-    error = ErrorRed
+    primaryContainer = IndigoPrimaryLight,
+    onPrimaryContainer = IndigoPrimaryDark,
+    background = Slate50,
+    surface = Color.White,
+    surfaceVariant = Slate100,
+    onSurface = Slate900,
+    onSurfaceVariant = Slate600,
+    outline = Slate200
 )
 
-private val LightColors = lightColorScheme(
-    primary = MomoPurple,
+private val DarkColors = darkColorScheme(
+    primary = IndigoPrimary,
     onPrimary = Color.White,
-    primaryContainer = MomoPurpleLight,
-    onPrimaryContainer = MomoPurpleDark,
-    secondary = MomoPink,
-    onSecondary = Color.White,
-    background = LightBackground,
-    onBackground = LightOnSurface,
-    surface = LightSurface,
-    onSurface = LightOnSurface,
-    error = ErrorRed
+    primaryContainer = IndigoPrimaryDark,
+    onPrimaryContainer = IndigoPrimaryLight,
+    background = Slate900,
+    surface = Slate800,
+    surfaceVariant = Slate700,
+    onSurface = Slate50,
+    onSurfaceVariant = Slate400,
+    outline = Slate700
 )
 
 /**
- * The Momo family type scale, copied verbatim from Momo-Voice. Seven sizes, a
- * job for each, system sans throughout. Monospace is only for timecodes.
+ * The family type scale, copied from link-vault: six sizes, system sans, one
+ * job each. Monospace is only ever for timecodes.
  */
 val MomoTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 32.sp
     ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp
-    ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     )
 )
 
-/** Monospace is reserved for timecodes, nothing else. */
+/** Monospace, for timecodes only. */
 val MonoSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp)
 val MonoBody = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp)
 val MonoLabel = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp)
@@ -116,7 +105,7 @@ fun MomoSubtitleTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    // Dynamic colour is on, as in both of his other apps.
+    // Dynamic colour is on, as in both siblings.
     val context = LocalContext.current
     val colors = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
@@ -124,6 +113,6 @@ fun MomoSubtitleTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    // Material 3 default shapes: the family does not override them.
+    // Material 3 default shapes: neither sibling overrides them.
     MaterialTheme(colorScheme = colors, typography = MomoTypography, content = content)
 }

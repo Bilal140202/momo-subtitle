@@ -78,7 +78,7 @@ fun HomeScreen(
     ) {
         item {
             Column {
-                Text("Momo Subtitle", style = MaterialTheme.typography.headlineMedium)
+                Text("Momo Subtitle", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(Spacing.xs))
                 Text(
                     if (projects.isEmpty()) {
@@ -129,7 +129,7 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(Spacing.md))
-                Text("New subtitle project", style = MaterialTheme.typography.bodyLarge)
+                Text("New subtitle project", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Video or audio, subtitled on this phone",
                     style = MaterialTheme.typography.bodyMedium,
@@ -178,7 +178,7 @@ private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )

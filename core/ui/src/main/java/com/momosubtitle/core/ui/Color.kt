@@ -3,51 +3,56 @@ package com.momosubtitle.core.ui
 import androidx.compose.ui.graphics.Color
 
 // ---------------------------------------------------------------------------
-// The Momo family palette, copied verbatim from Momo-Voice
-// (app/src/main/java/com/babymomo/voice/ui/theme/Color.kt). Momo Subtitle is
-// the third app in that set, so it uses the same named colours rather than a
-// palette of its own.
+// The family palette, copied from hamza140202/link-vault
+// (app/src/main/java/com/momostack/app/ui/theme/Color.kt). MomoTTS, the other
+// sibling, is a Flutter app; its shipped snapshot carries the same Tailwind
+// ramp (#D97706 amber-600, #059669 emerald-600, #0284C7 sky-600), so both
+// siblings agree on the palette family even though they use different toolkits.
 // ---------------------------------------------------------------------------
-val MomoPurple = Color(0xFF7C3AED)
-val MomoPurpleLight = Color(0xFFA78BFA)
-val MomoPurpleDark = Color(0xFF5B21B6)
-val MomoPink = Color(0xFFEC4899)
-val MomoPinkLight = Color(0xFFF9A8D4)
+val IndigoPrimary = Color(0xFF4F46E5)
+val IndigoPrimaryLight = Color(0xFFEEF2FF)
+val IndigoPrimaryDark = Color(0xFF312E81)
 
-val DarkSurface = Color(0xFF1A1A2E)
-val DarkSurfaceVariant = Color(0xFF16213E)
+val Slate50 = Color(0xFFF8FAFC)
+val Slate100 = Color(0xFFF1F5F9)
+val Slate200 = Color(0xFFE2E8F0)
+val Slate300 = Color(0xFFCBD5E1)
+val Slate400 = Color(0xFF94A3B8)
+val Slate500 = Color(0xFF64748B)
+val Slate600 = Color(0xFF475569)
+val Slate700 = Color(0xFF334155)
+val Slate800 = Color(0xFF1E293B)
+val Slate900 = Color(0xFF0F172A)
 
-val LightBackground = Color(0xFFFAFAFA)
-val LightSurface = Color(0xFFFFFFFF)
-val LightOnSurface = Color(0xFF1C1B1F)
+val SuccessGreen = Color(0xFF16A34A)
+val AmberWarning = Color(0xFFD97706)
+val RoseError = Color(0xFFE11D48)
 
-val RecordingRed = Color(0xFFEF4444)
-val SuccessGreen = Color(0xFF22C55E)
-val WarningAmber = Color(0xFFF59E0B)
-val ErrorRed = Color(0xFFDC2626)
+// MomoTTS carries sky-600 for informational states.
+val SkyInfo = Color(0xFF0284C7)
 
 // ---------------------------------------------------------------------------
 // Interim aliases. Screens still on the old design system keep compiling while
-// they are moved over one at a time; every alias points at a family colour, and
-// each screen should end up on MaterialTheme.colorScheme instead of these.
+// they move over one at a time; each alias points at a family colour, and every
+// screen should end on MaterialTheme.colorScheme instead of these.
 // ---------------------------------------------------------------------------
-val InkBg = DarkSurface
-val InkSurface = DarkSurface
-val InkSurfaceHigh = DarkSurfaceVariant
-val InkSurfaceHighest = DarkSurfaceVariant
-val InkOutline = Color(0xFF3A3A55)
-val InkOutlineSoft = Color(0xFF2C2C44)
+val InkBg = Slate900
+val InkSurface = Slate800
+val InkSurfaceHigh = Slate700
+val InkSurfaceHighest = Slate700
+val InkOutline = Slate700
+val InkOutlineSoft = Slate800
 
-val Aqua = MomoPurple
-val AquaDim = MomoPurpleDark
-val Periwinkle = MomoPurpleLight
-val CaptionAmber = WarningAmber
+val Aqua = IndigoPrimary
+val AquaDim = IndigoPrimaryDark
+val Periwinkle = IndigoPrimaryLight
+val CaptionAmber = AmberWarning
 
 val OkGreen = SuccessGreen
-val WarnAmber = WarningAmber
-val ErrRed = ErrorRed
-val InfoBlue = MomoPurpleLight
+val WarnAmber = AmberWarning
+val ErrRed = RoseError
+val InfoBlue = SkyInfo
 
-val TextPrimary = Color.White
-val TextSecondary = Color(0xFFB4B4C7)
-val TextTertiary = Color(0xFF8A8AA0)
+val TextPrimary = Slate50
+val TextSecondary = Slate400
+val TextTertiary = Slate500
