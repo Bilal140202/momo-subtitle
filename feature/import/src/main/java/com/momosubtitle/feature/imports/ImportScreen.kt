@@ -144,7 +144,9 @@ fun ImportScreen(
         val incoming = incomingUri ?: return@LaunchedEffect
         preparing = true
         val source = Uri.parse(incoming)
-        val displayName = SafUtils.queryMeta(context, source)?.first ?: "shared media"
+        val displayName = SafUtils.queryMeta(context, source)?.first
+            ?: source.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: "shared media"
         val target = withContext(Dispatchers.IO) {
             val file = Graph.paths.importedMedia(displayName)
             runCatching {
