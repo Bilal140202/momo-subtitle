@@ -12,6 +12,9 @@ build/
 *.aab
 *.keystore
 !debug.keystore
+*.jks
+# Release signing identity lives outside the repo (docs/RELEASE_CHECKLIST.md "Signing").
+keystore/momo.properties
 
 # Model weights and large binaries never go into Git (AGENTS.md rule).
 *.bin

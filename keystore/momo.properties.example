@@ -1,0 +1,7 @@
+# Copy to keystore/momo.properties and fill in the real values.
+# The release key itself (momo-release.jks) is kept outside the repo; see
+# docs/RELEASE_CHECKLIST.md "Signing".
+storeFile=keystore/momo-release.jks
+storePassword=CHANGE_ME
+keyAlias=momo
+keyPassword=CHANGE_ME

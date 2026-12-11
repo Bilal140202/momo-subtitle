@@ -30,11 +30,15 @@
 5. R8/minification decision: currently **disabled**. Enabling requires:
    `-keep` rules verified for `WhisperJni` (present in `proguard-rules.pro`),
    kotlinx-serialization rules tested, and a full regression pass.
-6. Signing: RESOLVED in v0.2.0 — a dedicated release keystore is committed
-   in-repo (`keystore/momo-release.jks` + `keystore/momo.properties`), and the
-   `momo` signingConfig is applied to BOTH release and debug builds. The
-   never-commit rule was deliberately inverted: a public repo plus frequently
-   wiped servers make repo-committed keys the only way to guarantee the same
-   key (and therefore same-key updates) forever. Rotate the keystore only via
-   Google Play key reset; never delete it from the repo.
+6. Signing: v0.2.0 shipped with a dedicated release keystore committed in-repo
+   (`keystore/momo-release.jks` + `keystore/momo.properties`), applied to BOTH
+   release and debug builds so the same key signs every update.
+   **Changed 2026-12-11:** both files were removed from the repo. A public repo
+   with a live signing key lets anyone sign a build Android accepts as an update
+   over an installed APK. A working copy is kept in the private Drive folder
+   "Momo Subtitle" (under the Bilal140202 project folders, ansaribilal0709
+   account, shared with ansaribilal1402). Copy both files back into `keystore/`
+   locally to sign; `.gitignore` keeps them out of git. Builds without them fall
+   back to the debug keystore, so they will NOT install over a signed build.
+   Treat the v0.2.0 key as compromised for public distribution.
 7. Changelog via tagged releases; AGENTS.md engineering rules re-verified.

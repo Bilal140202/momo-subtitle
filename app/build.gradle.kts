@@ -10,9 +10,10 @@ android {
     namespace = "com.momosubtitle.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
 
-    // Persistent release signing: the keystore lives in-repo (keystore/) so the
-    // same key survives server wipes — updates always install over previous
-    // versions. Deliberate tradeoff, flagged to the operator (docs/RELEASE_CHECKLIST.md).
+    // Persistent release signing: the key is kept OUTSIDE the repo and copied into
+    // keystore/ locally to sign (docs/RELEASE_CHECKLIST.md "Signing"). Same key for
+    // debug and release so updates always install over previous versions. Without the
+    // files the build falls back to the debug key and will not install over a signed build.
     val momoKeystoreProps = Properties().apply {
         val f = rootProject.file("keystore/momo.properties")
         if (f.exists()) f.inputStream().use { load(it) }
@@ -20,10 +21,12 @@ android {
 
     signingConfigs {
         create("momo") {
-            storeFile = rootProject.file(momoKeystoreProps.getProperty("storeFile"))
-            storePassword = momoKeystoreProps.getProperty("storePassword")
-            keyAlias = momoKeystoreProps.getProperty("keyAlias")
-            keyPassword = momoKeystoreProps.getProperty("keyPassword")
+            if (momoKeystoreProps.isNotEmpty()) {
+                storeFile = rootProject.file(momoKeystoreProps.getProperty("storeFile"))
+                storePassword = momoKeystoreProps.getProperty("storePassword")
+                keyAlias = momoKeystoreProps.getProperty("keyAlias")
+                keyPassword = momoKeystoreProps.getProperty("keyPassword")
+            }
         }
     }
 
@@ -53,12 +56,20 @@ android {
             // R8 stays disabled for Milestone 0.1 (see docs/RELEASE_CHECKLIST.md before enabling).
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("momo")
+            signingConfig = if (momoKeystoreProps.isNotEmpty()) {
+                signingConfigs.getByName("momo")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             // Same key for debug builds so a debug install never conflicts with
             // the release signature — every update installs over the last one.
-            signingConfig = signingConfigs.getByName("momo")
+            signingConfig = if (momoKeystoreProps.isNotEmpty()) {
+                signingConfigs.getByName("momo")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
