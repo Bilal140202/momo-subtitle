@@ -129,7 +129,11 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         MomoBackHeader(
             title = "Subtitle Studio",
             onBack = onBack,
-            subtitle = "${segments.size} captions · tap a line to fix it"
+            subtitle = if (segments.size == 1) {
+                "1 caption · tap it to fix it"
+            } else {
+                "${segments.size} captions · tap one to fix it"
+            }
         )
 
         if (project != null) {
