@@ -92,7 +92,9 @@ fun MomoBackHeader(
     subtitle: String? = null
 ) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {

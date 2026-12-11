@@ -1,6 +1,7 @@
 package com.momosubtitle.app.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -58,6 +59,10 @@ fun MomoRoot(initialMediaUri: String? = null) {
     val topLevel = TopLevelDestination.entries
 
     Scaffold(
+        // Take the window insets ourselves (see the NavHost modifier), so a screen
+        // can never draw under the status bar because the Scaffold already
+        // consumed the inset and left nothing for statusBarsPadding to add.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (currentRoute in topLevel.map { it.route }) {
                 NavigationBar {
