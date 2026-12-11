@@ -136,6 +136,7 @@ jobs:
             adb shell pidof com.momosubtitle.app
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -60; exit 1; fi
             python3 scripts/ci/capture_screens.py screenshots
+            adb shell cmd uimode night yes
             adb install -r apk/app-debug.apk
             adb install -r apk/app-debug-androidTest.apk
             adb shell am instrument -w -r com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
