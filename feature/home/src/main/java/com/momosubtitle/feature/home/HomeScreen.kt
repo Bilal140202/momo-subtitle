@@ -1,7 +1,9 @@
 package com.momosubtitle.feature.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,18 +33,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.common.TimeFormat
+import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.core.ui.Aqua
 import com.momosubtitle.core.ui.EmptyStateView
 import com.momosubtitle.core.ui.ErrRed
 import com.momosubtitle.core.ui.InfoBlue
+import com.momosubtitle.core.ui.MonoLabel
+import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.OkGreen
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.WarnAmber
-import com.momosubtitle.core.common.Graph
-import com.momosubtitle.core.common.TimeFormat
-import com.momosubtitle.core.common.job.RunStatus
 
+/**
+ * Home is the workspace: one number that matters (how much media you have
+ * subtitled), one action, and the runs you can pick up again.
+ */
 @Composable
 fun HomeScreen(
     onStartProject: () -> Unit,
@@ -57,50 +66,85 @@ fun HomeScreen(
     } else {
         "${(totalSeconds / 60).toInt()} min"
     }
+    val done = runs.count { it.status == RunStatus.DONE.name }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.xxl),
+        contentPadding = PaddingValues(
+            start = Spacing.xl,
+            end = Spacing.xl,
+            top = Spacing.lg,
+            bottom = Spacing.huge + Spacing.xxl
+        ),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column {
                 Text(
                     "Momo Subtitle",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f)
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (projects.isEmpty()) {
+                        "Nothing subtitled yet"
+                    } else {
+                        "$done finished · ${projects.size} project${if (projects.size == 1) "" else "s"}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                "Workspace",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
         }
+
+        // One grouped surface instead of three loose tiles: reads as a single
+        // fact about the workspace rather than three competing cards.
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                StatTile("${projects.size}", "projects", Modifier.weight(1f))
-                StatTile(mediaLabel, "of media", Modifier.weight(1f))
-                StatTile("${runs.count { it.status == RunStatus.DONE.name }}", "completed", Modifier.weight(1f))
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Stat(mediaLabel, "of media", Modifier.weight(1f))
+                    Divider()
+                    Stat("${projects.size}", "projects", Modifier.weight(1f))
+                    Divider()
+                    Stat("$done", "finished", Modifier.weight(1f))
+                }
             }
         }
+
         item {
             Button(
                 onClick = onStartProject,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(Radius.card),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(Spacing.sm))
-                Text("New subtitle project")
+                Text("New subtitle project", style = MaterialTheme.typography.labelLarge)
             }
         }
-        item {
-            Text(
-                "Recent",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+        if (runs.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(
+                    "RECENT",
+                    style = MonoLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+
         if (runs.isEmpty()) {
             item {
                 EmptyStateView(
@@ -113,46 +157,61 @@ fun HomeScreen(
                 )
             }
         }
+
         items(runs, key = { it.id }) { run ->
             val project = projects.firstOrNull { it.id == run.projectId }
-            RunCard(run, project) { onOpenRun(run.id) }
+            RunCard(
+                title = project?.name ?: "Untitled project",
+                subtitle = TimeFormat.duration(project?.durationSec ?: 0.0),
+                run = run,
+                onClick = { onOpenRun(run.id) }
+            )
         }
-        item { Spacer(Modifier.height(Spacing.huge)) }
     }
 }
 
 @Composable
-private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
+private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MonoLabel,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
+}
+
+@Composable
+private fun Divider() {
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(28.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    )
 }
 
 @Composable
 private fun RunCard(
+    title: String,
+    subtitle: String,
     run: com.momosubtitle.core.database.TranscriptionRunEntity,
-    project: com.momosubtitle.core.database.ProjectEntity?,
     onClick: () -> Unit
 ) {
-    Card {
+    Surface(
+        shape = RoundedCornerShape(Radius.card),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -162,14 +221,14 @@ private fun RunCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        project?.name ?: "Untitled project",
+                        title,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1
                     )
-                    Spacer(Modifier.height(Spacing.xs))
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        TimeFormat.duration(project?.durationSec ?: 0.0),
-                        style = MaterialTheme.typography.bodySmall,
+                        subtitle,
+                        style = MonoSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -189,7 +248,7 @@ private fun RunCard(
     }
 }
 
-/** Status is always paired with a label — never color-only (docs/DESIGN_SYSTEM.md). */
+/** Status is always paired with a label — never colour alone. */
 @Composable
 fun StatusChip(status: RunStatus?, doneChunks: Int, totalChunks: Int) {
     val (label, color) = when (status) {
@@ -202,12 +261,15 @@ fun StatusChip(status: RunStatus?, doneChunks: Int, totalChunks: Int) {
             if (totalChunks > 0) "$doneChunks/$totalChunks" to Aqua
             else "Queued" to InfoBlue
     }
-    Surface(shape = RoundedCornerShape(Radius.pill), color = color.copy(alpha = 0.16f)) {
+    Surface(
+        shape = RoundedCornerShape(Radius.pill),
+        color = color.copy(alpha = 0.14f)
+    ) {
         Text(
             label,
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             color = color,
-            style = MaterialTheme.typography.labelSmall
+            style = MonoLabel
         )
     }
 }

@@ -125,6 +125,11 @@ class StudioTest {
      * SurfaceView, which Compose cannot draw into a bitmap.
      */
     private fun capture(dir: File, name: String) {
+        // Let the window settle: a screenshot taken the instant an assertion
+        // passes can still show the previous frame (it caught the empty state
+        // once, after the caption had already been asserted).
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        Thread.sleep(700)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
