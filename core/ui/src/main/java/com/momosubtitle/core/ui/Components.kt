@@ -105,6 +105,7 @@ fun MomoBackHeader(
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             if (subtitle != null) {
