@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -31,12 +30,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.core.database.TranscriptionRunEntity
-import com.momosubtitle.core.ui.EmptyStateView
 import com.momosubtitle.core.ui.ErrRed
 import com.momosubtitle.core.ui.InfoBlue
 import com.momosubtitle.core.ui.MonoSmall
@@ -114,7 +113,7 @@ fun HomeScreen(
         // The family's primary action: one large circle, label underneath.
         item {
             Column(
-                Modifier.fillMaxWidth().padding(vertical = Spacing.xl),
+                Modifier.fillMaxWidth().padding(top = Spacing.lg, bottom = Spacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 FilledTonalButton(
@@ -150,13 +149,13 @@ fun HomeScreen(
 
         if (runs.isEmpty()) {
             item {
-                EmptyStateView(
-                    icon = Icons.Filled.PlayArrow,
-                    title = "Nothing here yet",
-                    subtitle = "Import a full-length interview and turn it into synchronized " +
+                Text(
+                    "Import a full-length interview and it comes back as synchronized " +
                         "English subtitles. Everything runs on this phone.",
-                    actionLabel = "Import media",
-                    onAction = onStartProject
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)
                 )
             }
         }

@@ -1,6 +1,8 @@
 package com.momosubtitle.app
 
 import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,7 +39,9 @@ class ScreenShotTest {
 
         compose.setContent {
             MomoSubtitleTheme {
-                ImportScreen(onStarted = {}, onBack = {})
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ImportScreen(onStarted = {}, onBack = {})
+                }
             }
         }
         compose.waitForIdle()
@@ -120,7 +124,9 @@ class ScreenShotTest {
 
         compose.setContent {
             MomoSubtitleTheme {
-                ProcessingScreen(runId = runId, onBack = {}, onOpenStudio = {})
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProcessingScreen(runId = runId, onBack = {}, onOpenStudio = {})
+                }
             }
         }
         compose.waitUntil(timeoutMillis = 20_000) {
