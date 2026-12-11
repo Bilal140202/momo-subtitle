@@ -48,7 +48,16 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = Slate700,
     onSurface = Slate50,
     onSurfaceVariant = Slate400,
-    outline = Slate700
+    outline = Slate700,
+    // The container roles would otherwise stay Material's purple-grey defaults
+    // and tint the navigation bar and every filled control mauve.
+    surfaceContainerLowest = Slate900,
+    surfaceContainerLow = Slate800,
+    surfaceContainer = Slate800,
+    surfaceContainerHigh = Slate700,
+    surfaceContainerHighest = Slate700,
+    secondaryContainer = IndigoPrimaryDark,
+    onSecondaryContainer = IndigoPrimaryLight
 )
 
 /**
