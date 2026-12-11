@@ -123,17 +123,24 @@ class BurnInTest {
                 late.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
 
-            val earlyBright = brightPixels(early)
-            val lateBright = brightPixels(late)
+            val earlyBright = brightPixels(early, 0, early.height)
+            val lateAll = brightPixels(late, 0, late.height)
+            val lateBottom = brightPixels(late, (late.height * 0.60f).toInt(), late.height)
+            val lateTop = brightPixels(late, 0, (late.height * 0.40f).toInt())
 
             assertTrue(
                 "no caption should be drawn at 1.0s, found ${earlyBright.count} bright pixels",
                 earlyBright.count < 10
             )
             assertTrue(
-                "the caption should be drawn at 2.5s, found only ${lateBright.count} bright " +
-                    "pixels (rows ${lateBright.firstRow}..${lateBright.lastRow} of ${late.height})",
-                lateBright.count > 100
+                "the caption should be drawn at 2.5s, found only ${lateAll.count} bright " +
+                    "pixels (rows ${lateAll.firstRow}..${lateAll.lastRow} of ${late.height})",
+                lateAll.count > 100
+            )
+            assertTrue(
+                "the caption should sit in the lower third of the frame, found " +
+                    "${lateBottom.count} bright pixels below 60% and ${lateTop.count} above 40%",
+                lateBottom.count > 100 && lateTop.count == 0
             )
         } finally {
             runCatching { retriever.release() }
@@ -147,11 +154,11 @@ class BurnInTest {
      * were in, so a caption drawn in the wrong place is distinguishable from one
      * that was never drawn.
      */
-    private fun brightPixels(bitmap: Bitmap): Bright {
+    private fun brightPixels(bitmap: Bitmap, fromRow: Int, toRow: Int): Bright {
         var count = 0
         var firstRow = -1
         var lastRow = -1
-        for (y in 0 until bitmap.height step 2) {
+        for (y in fromRow until toRow step 2) {
             var rowHasBright = false
             for (x in 0 until bitmap.width step 2) {
                 val pixel = bitmap.getPixel(x, y)
