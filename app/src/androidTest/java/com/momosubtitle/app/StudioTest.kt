@@ -1,14 +1,11 @@
 package com.momosubtitle.app
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
@@ -117,9 +114,17 @@ class StudioTest {
         capture(outDir, "studio-edit.png")
     }
 
-    /** Saves the current screen so the emulator job can publish it as evidence. */
+    /**
+     * Saves the current screen so the emulator job can publish it as evidence.
+     * A real device screenshot, not a Compose node capture: the player is a
+     * SurfaceView, which Compose cannot draw into a bitmap.
+     */
     private fun capture(dir: File, name: String) {
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
         File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

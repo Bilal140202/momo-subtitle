@@ -11,7 +11,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,10 +48,10 @@ enum class TopLevelDestination(val route: String, val label: String, val icon: I
 fun MomoRoot(initialMediaUri: String? = null) {
     val navController = rememberNavController()
 
-    // Opened from the share sheet or "Open with": land on Import with that file.
-    LaunchedEffect(initialMediaUri) {
-        if (!initialMediaUri.isNullOrBlank()) navController.navigate(Routes.IMPORT)
-    }
+    // Opened from the share sheet or "Open with": start on Import with that file.
+    // Navigating before the graph exists throws, so this is the start destination
+    // rather than a LaunchedEffect.
+    val startRoute = if (initialMediaUri.isNullOrBlank()) Routes.HOME else Routes.IMPORT
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val topLevel = TopLevelDestination.entries
@@ -81,7 +80,7 @@ fun MomoRoot(initialMediaUri: String? = null) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.HOME,
+            startDestination = startRoute,
             modifier = Modifier.padding(padding)
         ) {
             composable(Routes.HOME) {
