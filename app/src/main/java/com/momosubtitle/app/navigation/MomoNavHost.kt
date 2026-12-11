@@ -1,6 +1,7 @@
 package com.momosubtitle.app.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
@@ -81,7 +82,7 @@ fun MomoRoot(initialMediaUri: String? = null) {
         NavHost(
             navController = navController,
             startDestination = startRoute,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.padding(padding).statusBarsPadding()
         ) {
             composable(Routes.HOME) {
                 HomeScreen(

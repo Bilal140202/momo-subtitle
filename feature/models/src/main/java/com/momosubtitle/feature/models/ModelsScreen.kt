@@ -46,6 +46,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.momosubtitle.core.ui.MonoLabel
 import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.SettingsRepository
@@ -267,30 +268,34 @@ private fun ModelCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         spec.displayName,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
                     )
-                    Text(
-                        "${TimeFormat.humanBytes(spec.sizeBytes)} · ggml Q5_1 · multilingual",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    when {
-                        active -> if (installed) "ACTIVE" else "SELECTED"
-                        downloading -> "DOWNLOADING"
-                        else -> spec.tier.uppercase()
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = when {
-                        active || downloading -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            TimeFormat.humanBytes(spec.sizeBytes),
+                            style = MonoSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "  ·  " + when {
+                                active -> if (installed) "ACTIVE" else "SELECTED"
+                                downloading -> "DOWNLOADING"
+                                else -> spec.tier.uppercase()
+                            },
+                            style = MonoLabel,
+                            color = when {
+                                active || downloading -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
                     }
-                )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(spec.description, style = MaterialTheme.typography.bodySmall)
