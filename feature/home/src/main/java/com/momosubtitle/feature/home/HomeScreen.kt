@@ -51,8 +51,12 @@ fun HomeScreen(
     val runs by db.runDao().observeRecent(20).collectAsState(initial = emptyList())
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
 
-    val totalHours = (projects.sumOf { it.durationSec } / 3600.0)
-        .let { if (it >= 1.0) "%.1f h".format(it) else TimeFormat.duration(projects.sumOf { p -> p.durationSec }) }
+    val totalSeconds = projects.sumOf { it.durationSec }
+    val mediaLabel = if (totalSeconds >= 3600) {
+        "%.1f h".format(totalSeconds / 3600.0)
+    } else {
+        "${(totalSeconds / 60).toInt()} min"
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -76,7 +80,7 @@ fun HomeScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 StatTile("${projects.size}", "projects", Modifier.weight(1f))
-                StatTile(totalHours, "of media", Modifier.weight(1f))
+                StatTile(mediaLabel, "of media", Modifier.weight(1f))
                 StatTile("${runs.count { it.status == RunStatus.DONE.name }}", "completed", Modifier.weight(1f))
             }
         }
@@ -127,7 +131,7 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
         Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)) {
             Text(
                 value,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1

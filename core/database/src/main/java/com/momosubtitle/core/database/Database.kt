@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -132,6 +133,19 @@ interface SegmentDao {
 
     @Query("UPDATE segments SET seq = :seq WHERE id = :id")
     suspend fun updateSeq(id: Long, seq: Int)
+
+    @Query("UPDATE segments SET englishText = :text WHERE id = :id")
+    suspend fun updateEnglish(id: Long, text: String)
+
+    @Query("UPDATE segments SET startMs = :startMs, endMs = :endMs WHERE id = :id")
+    suspend fun updateTimes(id: Long, startMs: Long, endMs: Long)
+
+    @Query("DELETE FROM segments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    /** Used by the Studio's undo: writes a previous version of a caption back, insert included. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restore(segment: SegmentEntity)
 
     @Query("SELECT COUNT(*) FROM segments WHERE runId = :runId")
     suspend fun countForRun(runId: String): Int

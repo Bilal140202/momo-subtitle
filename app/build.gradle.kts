@@ -34,8 +34,9 @@ android {
         applicationId = "com.momosubtitle.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 5
+        versionName = "0.3.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             // Moto G85 5G (arm64-v8a) + x86_64 emulator.
@@ -109,6 +110,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:models"))
     implementation(project(":core:processing"))
+    implementation(project(":core:render"))
     implementation(project(":core:storage"))
     implementation(project(":core:subtitles"))
     implementation(project(":core:ui"))
@@ -131,4 +133,12 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(project(":feature:export"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.junit)
 }

@@ -33,4 +33,5 @@ dependencies {
     implementation(project(":core:subtitles"))
     implementation(project(":core:translation"))
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.junit)
 }

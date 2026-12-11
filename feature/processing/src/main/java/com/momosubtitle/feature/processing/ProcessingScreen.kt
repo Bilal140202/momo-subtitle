@@ -53,6 +53,7 @@ import com.momosubtitle.core.ui.OkGreen
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.WarnAmber
+import com.momosubtitle.feature.export.BurnInExportCard
 import com.momosubtitle.feature.export.SubtitleFileExporter
 import com.momosubtitle.feature.export.SubtitleFormat
 import kotlinx.coroutines.launch
@@ -63,7 +64,7 @@ import kotlinx.coroutines.launch
  * service (works in background), failed chunk reasons, live caption preview.
  */
 @Composable
-fun ProcessingScreen(runId: String, onBack: () -> Unit) {
+fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -> Unit) {
     val db = Graph.database
     val run by db.runDao().observe(runId).collectAsState(initial = null)
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
@@ -175,6 +176,11 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit) {
 
             if (status == RunStatus.DONE || status == RunStatus.PARTIAL) {
                 Spacer(Modifier.height(Spacing.lg))
+                Button(
+                    onClick = { onOpenStudio(runId) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Open Studio — watch it and fix any line") }
+                Spacer(Modifier.height(Spacing.lg))
                 Text(
                     "Export subtitles",
                     style = MaterialTheme.typography.titleSmall,
@@ -198,6 +204,15 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (project != null && project.mediaUri.isNotBlank()) {
+                    Spacer(Modifier.height(Spacing.lg))
+                    BurnInExportCard(
+                        mediaUri = project.mediaUri,
+                        cues = cues(),
+                        projectName = project.name
+                    )
+                }
             }
 
             if (chunks.isNotEmpty()) {

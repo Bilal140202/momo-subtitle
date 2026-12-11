@@ -163,7 +163,8 @@ class TranscriptionJobManager(
 
             // ---- Stage 2: chunk planning (idempotent on resume) ----
             val existing = database.chunkDao().forRun(runId)
-            val ranges = ChunkPlanner.plan(effectiveTotalMs, run.chunkSeconds)
+            // Cut on quiet audio instead of the clock: a hard 30 s cut slices words.
+            val ranges = SilenceSnapper.plan(wav, effectiveTotalMs, run.chunkSeconds)
             if (existing.isEmpty()) {
                 database.chunkDao().insertAll(
                     ranges.map {
