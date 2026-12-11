@@ -227,11 +227,12 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             segment.englishText.ifBlank { segment.originalText.orEmpty() },
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        if (segment.englishText.isNotBlank() && !segment.originalText.isNullOrBlank() &&
-                            segment.originalText != segment.englishText
+                        val original = segment.originalText
+                        if (segment.englishText.isNotBlank() && !original.isNullOrBlank() &&
+                            original != segment.englishText
                         ) {
                             Text(
-                                segment.originalText,
+                                original,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
