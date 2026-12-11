@@ -9,7 +9,6 @@ import com.momosubtitle.core.render.CaptionBurner
 import com.momosubtitle.core.render.CaptionStyle
 import com.momosubtitle.core.render.TimedCaption
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,15 +112,15 @@ class BurnInTest {
             assertTrue("the original audio survives the export", hasAudio)
 
             val early = retriever.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST)
+                ?: throw AssertionError("could not decode a frame at 1.0s")
             val late = retriever.getFrameAtTime(2_500_000, MediaMetadataRetriever.OPTION_CLOSEST)
-            assertNotNull("could decode a frame at 1.0s", early)
-            assertNotNull("could decode a frame at 2.5s", late)
+                ?: throw AssertionError("could not decode a frame at 2.5s")
 
             File(outDir, "frame-early.png").outputStream().use {
-                early!!.compress(Bitmap.CompressFormat.PNG, 100, it)
+                early.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
             File(outDir, "frame-late.png").outputStream().use {
-                late!!.compress(Bitmap.CompressFormat.PNG, 100, it)
+                late.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
 
             val earlyBright = brightPixels(early)
