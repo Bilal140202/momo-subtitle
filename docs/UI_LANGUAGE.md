@@ -1,44 +1,43 @@
 # The Momo family UI language
 
-Read from `Bilal140202/momostack` and `Bilal140202/momotts` (both are the
-official site plus release hub) and from MomoStack's own app screenshots in
-`assets/screenshots/`. This replaces the design system this repo invented for
-0.4.0; the aqua-on-blue-graphite palette in `core/ui/Color.kt` is not the
-family language.
+Read from source, not from screenshots:
 
-## What is constant across the family
+- `hamza140202/Momo-Voice` (package `com.babymomo.voice`) is the direct sibling:
+  offline speech-to-text with whisper.cpp. Its theme is
+  `app/src/main/java/com/babymomo/voice/ui/theme/`.
+- `hamza140202/link-vault` (package `com.momostack.app`) is MomoStack.
 
-- Editorial structure: hairline rules, one duotone accent pair with tinted
-  fills (8 to 12 percent), cards at 18 radius, pills for chips, generous
-  vertical rhythm, mono reserved for data and never for app chrome.
-- Type: a display face with real character for headings, a plain sans for
-  body, mono only where numbers must line up.
-- Motion: an expo-out ease, not Material's default curve.
+An earlier version of this file described a derived "editorial" system from the
+landing-page CSS and app screenshots. That was inference and it was wrong; it is
+replaced by the values below, which are copied from the two apps' Kotlin.
 
-## MomoStack ("Obsidian Editorial")
+## Momo-Voice tokens (used verbatim by Momo Subtitle)
 
-Canvas `#05060A`, surface `#090C15`, card `rgba(13,17,28,0.66)`, hairlines
-`rgba(255,255,255,0.07)` and `rgba(255,255,255,0.16)`. Primary indigo
-`#6366F1`, deep `#4F46E5`, light `#A5B4FC`, violet `#8B5CF6`, rose `#F43F5E`,
-amber `#F59E0B`, emerald `#10B981`, cyan `#06B6D4`. Text `#F2F4FA`, muted
-`#98A2B8`, dim `#5D6779`. Space Grotesk display, Instrument Serif accents,
-Inter body, JetBrains Mono data. 8pt grid. Ease `cubic-bezier(0.16,1,0.3,1)`.
+MomoPurple `0xFF7C3AED`, MomoPurpleLight `0xFFA78BFA`, MomoPurpleDark
+`0xFF5B21B6`, MomoPink `0xFFEC4899`, MomoPinkLight `0xFFF9A8D4`, DarkSurface
+`0xFF1A1A2E`, DarkSurfaceVariant `0xFF16213E`, LightBackground `0xFFFAFAFA`,
+LightSurface `0xFFFFFFFF`, LightOnSurface `0xFF1C1B1F`, RecordingRed
+`0xFFEF4444`, SuccessGreen `0xFF22C55E`, WarningAmber `0xFFF59E0B`, ErrorRed
+`0xFFDC2626`.
 
-In the app (screenshots): warm near-black plum canvas, cards at about 18-20
-radius with a 1px hairline and a faint tinted fill rather than a flat panel,
-chips as hairline pills that fill solid indigo when selected, a search field as
-a large rounded rect with a hairline, a top bar of mascot avatar plus bold title
-plus grey subtitle with a small pill on the right, and a bottom nav whose middle
-slot is a raised circular indigo FAB for the primary action.
+Type, system sans, seven sizes: displayLarge 32/40 Bold, headlineMedium 24/32
+SemiBold, titleLarge 20/28 SemiBold, titleMedium 16/24 Medium, bodyLarge 16/24,
+bodyMedium 14/20, labelLarge 14/20 at 0.1 letter spacing.
 
-## MomoTTS
+No Shapes file, so Material 3 defaults (4/8/12/16/28). Dynamic colour on for
+Android 12+. Dark scheme: primary MomoPurple, secondary MomoPink, background and
+surface DarkSurface, surfaceVariant DarkSurfaceVariant.
 
-Paper `#F7F2E9` / `#EFE7D6`, ink `#1D1912`, tangerine `#FF4D1C`, pink
-`#FF2E93`, amber `#F2A61C`, leaf `#2E7D5B`; tints at 8 to 12 percent; cards 18
-radius, pill 999; Fraunces display, Archivo body, Space Mono data.
+## link-vault, for comparison
 
-## What Momo Subtitle keeps from the 0.4.0 attempt
+Indigo `0xFF4F46E5` on a Tailwind Slate ramp (50 to 900), SuccessGreen
+`0xFF16A34A`, AmberWarning `0xFFD97706`, RoseError `0xFFE11D48`; six type steps;
+again no custom shapes and dynamic colour on. Same skeleton, different accent.
 
-The spacing scale, the caption-over-video stage, the cue time rail, and the
-empty states. Everything else about the palette, the mono-everywhere labels and
-the flat card treatment goes.
+## Rules that follow
+
+- Plain Material 3. No custom shape language, no elevation tricks.
+- One accent pair per app; the family shares the structure, not the hue.
+- Monospace only for timecodes. Never for labels or section headers.
+- The primary action on a home screen is one large circular button with its
+  label underneath, as in Momo-Voice's HomeScreen.
