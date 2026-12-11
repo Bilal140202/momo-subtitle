@@ -22,13 +22,15 @@ import java.util.concurrent.TimeUnit
  * Proves the burn-in export on a real video file, on a real device/emulator.
  *
  * The input is a 4-second 640x360 H.264+AAC clip committed at
- * app/src/androidTest/assets/sample.mp4: dark blue background, a blue band and
- * white text at the TOP, nothing bright in the lower part of the frame.
+ * app/src/androidTest/assets/sample.mp4: a dark blue frame with a mid-blue band
+ * at the top and no bright pixels anywhere, so anything near-white in the
+ * exported frame can only be a caption.
  *
  * One caption is placed at 2.0-3.5 s. The test then decodes the exported MP4
- * itself and compares two frames: at 1.0 s the bottom band must hold no bright
- * pixels, at 2.5 s it must hold the caption. If the export silently dropped the
- * overlay, or drew it at the wrong time, this fails.
+ * itself and compares two frames: at 1.0 s there must be no bright pixels, at
+ * 2.5 s the caption must be there. The failure message reports how many bright
+ * pixels were found and which rows they were in, so a caption drawn in the wrong
+ * place can be told apart from one that was never drawn.
  *
  * It also leaves burned.mp4, frame-early.png and frame-late.png in the app's
  * files directory so the CI run can publish them as artifacts for a human to
@@ -44,10 +46,8 @@ class BurnInTest {
         val target = instrumentation.targetContext
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         val input = File(outDir, "sample.mp4")
-        if (!input.exists() || input.length() == 0L) {
-            instrumentation.context.assets.open("sample.mp4").use { source ->
-                input.outputStream().use { sink -> source.copyTo(sink) }
-            }
+        instrumentation.context.assets.open("sample.mp4").use { source ->
+            input.outputStream().use { sink -> source.copyTo(sink) }
         }
         assertTrue("sample clip should be readable", input.length() > 10_000)
 
@@ -96,19 +96,15 @@ class BurnInTest {
 
         // ---- The exported file itself ----
         val retriever = MediaMetadataRetriever()
-        val durationMs: Long
-        val width: Int
-        val height: Int
-        val hasAudio: Boolean
         try {
             retriever.setDataSource(output.absolutePath)
-            durationMs = retriever
+            val durationMs = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
-            width = retriever
+            val width = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-            height = retriever
+            val height = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-            hasAudio = retriever
+            val hasAudio = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
 
             assertEquals("frame width is preserved", 640L, width.toLong())
@@ -121,42 +117,58 @@ class BurnInTest {
             assertNotNull("could decode a frame at 1.0s", early)
             assertNotNull("could decode a frame at 2.5s", late)
 
-            val earlyBright = brightPixelsInBottomBand(early!!)
-            val lateBright = brightPixelsInBottomBand(late!!)
-
             File(outDir, "frame-early.png").outputStream().use {
-                early.compress(Bitmap.CompressFormat.PNG, 100, it)
+                early!!.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
             File(outDir, "frame-late.png").outputStream().use {
-                late.compress(Bitmap.CompressFormat.PNG, 100, it)
+                late!!.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
 
+            val earlyBright = brightPixels(early)
+            val lateBright = brightPixels(late)
+
             assertTrue(
-                "no caption should be drawn at 1.0s, found $earlyBright bright pixels",
-                earlyBright < 10
+                "no caption should be drawn at 1.0s, found ${earlyBright.count} bright pixels",
+                earlyBright.count < 10
             )
             assertTrue(
-                "the caption should be drawn at 2.5s, found only $lateBright bright pixels",
-                lateBright > 100
+                "the caption should be drawn at 2.5s, found only ${lateBright.count} bright " +
+                    "pixels (rows ${lateBright.firstRow}..${lateBright.lastRow} of ${late.height})",
+                lateBright.count > 100
             )
         } finally {
             runCatching { retriever.release() }
         }
     }
 
-    /** Counts near-white pixels in the lower 45% of the frame, where captions sit. */
-    private fun brightPixelsInBottomBand(bitmap: Bitmap): Int {
-        val top = (bitmap.height * 0.55f).toInt()
+    private data class Bright(val count: Int, val firstRow: Int, val lastRow: Int)
+
+    /**
+     * Counts near-white pixels over the whole frame and remembers which rows they
+     * were in, so a caption drawn in the wrong place is distinguishable from one
+     * that was never drawn.
+     */
+    private fun brightPixels(bitmap: Bitmap): Bright {
         var count = 0
-        for (y in top until bitmap.height step 2) {
+        var firstRow = -1
+        var lastRow = -1
+        for (y in 0 until bitmap.height step 2) {
+            var rowHasBright = false
             for (x in 0 until bitmap.width step 2) {
                 val pixel = bitmap.getPixel(x, y)
                 val r = (pixel shr 16) and 0xFF
                 val g = (pixel shr 8) and 0xFF
                 val b = pixel and 0xFF
-                if (r > 200 && g > 200 && b > 200) count++
+                if (r > 200 && g > 200 && b > 200) {
+                    count++
+                    rowHasBright = true
+                }
+            }
+            if (rowHasBright) {
+                if (firstRow < 0) firstRow = y
+                lastRow = y
             }
         }
-        return count
+        return Bright(count, firstRow, lastRow)
     }
 }

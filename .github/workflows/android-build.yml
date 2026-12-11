@@ -131,10 +131,10 @@ jobs:
             adb install -r apk/app-debug.apk
             adb install -r apk/app-debug-androidTest.apk
             adb shell am instrument -w -r com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
-            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the instrumented tests did not pass"; adb logcat -d | tail -200; exit 1)
             mkdir -p artifacts/burnin
             for f in burned.mp4 frame-early.png frame-late.png sample.mp4; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
             ls -l artifacts/burnin
+            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the instrumented tests did not pass"; adb logcat -d | tail -200; exit 1)
 
       - name: Upload what the emulator produced
         if: always()
