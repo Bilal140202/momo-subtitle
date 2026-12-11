@@ -8,8 +8,12 @@ on:
     branches: [ main ]
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build:
+    name: Build, sign and verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,37 +36,6 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
-
-      - name: Unit tests
-        run: ./gradlew :core:subtitles:test --stacktrace
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: momo-subtitle-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle (cached)
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Restore release signing key
         env:
           KEYSTORE_B64: ${{ secrets.MOMOSUB_KEYSTORE_B64 }}
@@ -76,23 +49,83 @@ jobs:
           fi
           mkdir -p keystore
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/momo-release.jks"
-          cat > keystore/momo.properties <<EOF
-          storeFile=$RUNNER_TEMP/momo-release.jks
-          storePassword=$STORE_PASSWORD
-          keyAlias=$KEY_ALIAS
-          keyPassword=$KEY_PASSWORD
-          EOF
-          sed -i 's/^          //' keystore/momo.properties
+          {
+            echo "storeFile=$RUNNER_TEMP/momo-release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore/momo.properties
 
-      - name: Verify the signed APK
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Unit tests
+        run: ./gradlew :core:subtitles:test --stacktrace
+
+      - name: Verify the signed release APK
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$APK"
           "$BT/aapt2" dump badging "$APK" | head -5
+          cp "$APK" "momo-subtitle-$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')-release.apk"
 
-      - name: Build release APK
-        run: ./gradlew :app:assembleRelease --stacktrace
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: momo-subtitle-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            momo-subtitle-*-release.apk
+
+  emulator:
+    name: Install and open on an emulator
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Download the release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: momo-subtitle-apks
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, launch and watch for a crash
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -e
+            adb install -r apk/momo-subtitle-*-release.apk
+            adb shell am start -W -n com.momosubtitle.app/.MainActivity
+            sleep 8
+            adb shell pidof com.momosubtitle.app
+            if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -60; exit 1; fi
+
+  release:
+    name: Publish the signed APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - name: Download the release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: momo-subtitle-apks
+          path: apk
 
       - name: Create GitHub release with APK
         env:
@@ -100,7 +133,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --title "Momo Subtitle $GITHUB_REF_NAME" \
-            --notes "Milestone 0.1 — offline Whisper transcription to English SRT/VTT. See README for model installation." \
+            --notes "Signed release build. Offline Whisper transcription to English SRT/VTT. See README for model installation." \
             --repo "$GITHUB_REPOSITORY" || true
-          gh release upload "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk \
+          gh release upload "$GITHUB_REF_NAME" apk/momo-subtitle-*-release.apk \
             --clobber --repo "$GITHUB_REPOSITORY"
