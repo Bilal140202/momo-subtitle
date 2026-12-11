@@ -1,5 +1,9 @@
 # Signing
 
+## Which repository is canonical
+
+This project lived at `github.com/superz1402/momo-subtitle` until 11 Dec 2026, when GitHub suspended the superz1402 account and every repository on it started returning 404. This repository is now canonical: it carries the full history and every tag, and it is where the signed APKs are published. Any link that still points at the superz1402 URL is dead.
+
 Release APKs are signed with a key that is not in this repository.
 
 | | |
