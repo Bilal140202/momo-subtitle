@@ -76,14 +76,19 @@ jobs:
           "$BT/aapt2" dump badging "$APK" | head -5
           cp "$APK" "momo-subtitle-$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')-release.apk"
 
+      - name: Collect the APKs into one flat folder
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/*.apk dist/
+          cp app/build/outputs/apk/androidTest/debug/*.apk dist/
+          cp momo-subtitle-*-release.apk dist/
+          ls -l dist
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: momo-subtitle-apks
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/androidTest/debug/*.apk
-            momo-subtitle-*-release.apk
+          path: dist/*.apk
 
   emulator:
     name: Install and open on an emulator
