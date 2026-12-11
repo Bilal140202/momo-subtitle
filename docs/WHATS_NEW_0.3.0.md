@@ -1,9 +1,5 @@
 # Momo Subtitle 0.3.0 — what changed
 
-Draft release notes. Written while the GitHub account that hosts this repo was
-suspended, so the CI evidence below is what the tests are built to prove; the
-line marked **unproven** has not been observed on a device yet.
-
 ## Burn the captions into the video
 
 The app used to produce a subtitle file and leave the video alone. It now writes
@@ -13,9 +9,9 @@ or social app with no sidecar file.
 - Engine: `:core:render`. Media3 Transformer decodes the source, each caption is
   drawn onto the frame (outline, fill, optional box) and the result is re-encoded
   to H.264/AAC. Everything runs on the device.
-- Sizes come from the frame's own height, so the same style looks the same at
-  360p and 1080p.
-- Presets: **Clean** (white text, soft box, bottom third), **Social** (large,
+- The caption overlay is drawn at the video's own frame size, so the same style
+  looks the same at 360p and 1080p.
+- Presets: **Clean** (white text, soft box, lower third), **Social** (large,
   bold, no box), **Boxed** (smaller, solid box).
 - Where: Processing screen, after a run completes. Progress and cancel included;
   the finished file goes wherever the user picks in the system file picker.
@@ -24,8 +20,8 @@ or social app with no sidecar file.
 
 ## The Studio: watch it, then fix it
 
-The Subtitle Studio existed in the code but nothing opened it and it only
-listed text. It now:
+The Subtitle Studio existed in the code but nothing opened it and it only listed
+text. It now:
 
 - plays the project's video with the caption drawn over it at the current
   position, in the same look the burn-in uses, so sync is checked rather than
@@ -60,26 +56,21 @@ fails because of it. Unit tested against a synthetic WAV with a known gap.
 - Models labelled the selected model `ACTIVE` before its weights were
   downloaded; it now says `SELECTED` until the file is really there.
 
-## How this is verified
+## How this was verified
 
-Run on the CI emulator (API 30, x86_64), not on a phone yet:
+All on the CI emulator (API 30, x86_64), not yet on a physical phone:
 
 - `BurnInTest` burns one caption into a real 640x360 H.264+AAC clip, then decodes
-  the **exported MP4** and requires: no bright pixels in the caption band at
-  1.0 s, the caption present at 2.5 s, resolution 640x360, duration within
-  3.4–4.6 s, audio track still present. It leaves `burned.mp4` and the two
-  decoded frames as CI artifacts.
-- `BurnInExportCardTest` renders the burn-in card and checks its action and
-  presets.
+  the **exported MP4** and requires: no bright pixels at 1.0 s, the caption
+  present at 2.5 s, the caption below 60% of the frame height and nothing above
+  40%, resolution 640x360, duration within 3.4-4.6 s, audio track still present.
+  Run 48779451736 passed, and a frame extracted from that run's `burned.mp4` at
+  2.5 s shows the caption in the lower third.
 - `StudioTest` drives the Studio against a real run in the database: the caption
   appears over the video and in the list, and tapping a line opens the editor.
+- `BurnInExportCardTest` renders the burn-in card and checks its action and
+  presets.
 - `SilenceSnapperTest` covers boundary placement, contiguity and the fallback.
-
-**Unproven until someone looks at it:** the exported MP4 from a real device. The
-emulator run that was supposed to produce it was cut off by the account
-suspension before the instrumented tests ran. Do not call burn-in proven until
-`burned.mp4` and the decoded frames have been inspected, and say which device
-produced them.
 
 ## Known limits
 
@@ -87,3 +78,6 @@ produced them.
   must stay open; there is no background service for it yet.
 - No font choice, no per-word styling, no animated captions.
 - Translation is still English-only, via Whisper's own translate task.
+- Burn-in has been proven on an emulator. The first real phone run is still to
+  come.
+
