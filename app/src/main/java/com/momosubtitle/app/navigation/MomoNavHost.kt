@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -42,7 +42,7 @@ object Routes {
 
 enum class TopLevelDestination(val route: String, val label: String, val icon: ImageVector) {
     HOME(Routes.HOME, "Home", Icons.Filled.Home),
-    MODELS(Routes.MODELS, "Models", Icons.Filled.Build),
+    MODELS(Routes.MODELS, "Models", Icons.Filled.List),
     SETTINGS(Routes.SETTINGS, "Settings", Icons.Filled.Settings)
 }
 
