@@ -154,12 +154,15 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
         Column(Modifier.padding(horizontal = Spacing.xl)) {
             when {
                 activeStatus -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedButton(onClick = { Graph.transcription.pause(context, runId) }) {
-                        Text("Pause")
-                    }
-                    TextButton(onClick = { Graph.transcription.cancel(context, runId) }) {
-                        Text("Cancel")
-                    }
+                    OutlinedButton(
+                        onClick = { Graph.transcription.pause(context, runId) },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Pause") }
+                    TextButton(
+                        onClick = { Graph.transcription.cancel(context, runId) },
+                        modifier = Modifier.height(48.dp)
+                    ) { Text("Cancel") }
                 }
                 status == RunStatus.PAUSED || status == RunStatus.PARTIAL || status == RunStatus.FAILED -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -178,8 +181,9 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 Spacer(Modifier.height(Spacing.lg))
                 Button(
                     onClick = { onOpenStudio(runId) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Open Studio — watch it and fix any line") }
+                    shape = RoundedCornerShape(Radius.card),
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ) { Text("Open Studio and fix any line", style = MaterialTheme.typography.labelLarge) }
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     "Export subtitles",
@@ -188,15 +192,21 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 )
                 Spacer(Modifier.height(Spacing.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Button(onClick = { srtLauncher.launch("${project?.name ?: "subtitles"}-en.srt") }) {
-                        Text("SRT")
-                    }
-                    OutlinedButton(onClick = { vttLauncher.launch("${project?.name ?: "subtitles"}-en.vtt") }) {
-                        Text("VTT")
-                    }
-                    OutlinedButton(onClick = { txtLauncher.launch("${project?.name ?: "subtitles"}-en.txt") }) {
-                        Text("TXT")
-                    }
+                    Button(
+                        onClick = { srtLauncher.launch("${project?.name ?: "subtitles"}-en.srt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("SRT") }
+                    OutlinedButton(
+                        onClick = { vttLauncher.launch("${project?.name ?: "subtitles"}-en.vtt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("VTT") }
+                    OutlinedButton(
+                        onClick = { txtLauncher.launch("${project?.name ?: "subtitles"}-en.txt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("TXT") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -247,6 +257,7 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
         LazyColumn(
             Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .padding(horizontal = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
