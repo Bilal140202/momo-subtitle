@@ -63,8 +63,36 @@ jobs:
       - name: Set up Gradle (cached)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Restore release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.MOMOSUB_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.MOMOSUB_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOMOSUB_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOMOSUB_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::MOMOSUB_KEYSTORE_B64 is not set; refusing to build a release without the release key"
+            exit 1
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/momo-release.jks"
+          cat > keystore/momo.properties <<EOF
+          storeFile=$RUNNER_TEMP/momo-release.jks
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          sed -i 's/^          //' keystore/momo.properties
+
+      - name: Verify the signed APK
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | head -5
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Create GitHub release with APK
         env:
@@ -74,5 +102,5 @@ jobs:
             --title "Momo Subtitle $GITHUB_REF_NAME" \
             --notes "Milestone 0.1 — offline Whisper transcription to English SRT/VTT. See README for model installation." \
             --repo "$GITHUB_REPOSITORY" || true
-          gh release upload "$GITHUB_REF_NAME" app/build/outputs/apk/debug/*.apk \
+          gh release upload "$GITHUB_REF_NAME" app/build/outputs/apk/release/*.apk \
             --clobber --repo "$GITHUB_REPOSITORY"
