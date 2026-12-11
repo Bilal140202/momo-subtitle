@@ -102,10 +102,13 @@ val MonoLabel = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, l
 @Composable
 fun MomoSubtitleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // Dynamic colour is on, as in both siblings.
+    // Dynamic colour is available but off by default. Both siblings leave it on,
+    // and on a real phone that repaints the app in the wallpaper's colours, so
+    // MomoStack stops looking like MomoStack. A subtitle app that is meant to
+    // belong to the set should show the set's indigo.
     val context = LocalContext.current
     val colors = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
