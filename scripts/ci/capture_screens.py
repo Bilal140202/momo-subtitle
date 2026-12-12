@@ -41,13 +41,21 @@ def ui_xml():
     return adb("shell", "cat", "/sdcard/ui.xml").stdout
 
 
-def centre_of(xml, label):
+def centre_of(xml, label, by_description=False):
+    """Centre of the node carrying this label.
+
+    Settings left the bottom bar for a header icon, so it is found by its
+    content description rather than by a visible tab label.
+    """
     try:
         root = ET.fromstring(xml)
     except ET.ParseError:
         return None
     for node in root.iter("node"):
-        text = (node.get("text") or "").strip()
+        if by_description:
+            text = (node.get("content-desc") or "").strip()
+        else:
+            text = (node.get("text") or "").strip()
         if text.lower() != label.lower():
             continue
         match = BOUNDS.match(node.get("bounds") or "")
@@ -69,13 +77,20 @@ def main():
 
     for index, tab in enumerate(TABS, start=2):
         xml = ui_xml()
-        point = centre_of(xml, tab)
+        # Settings is a header icon now, so it is tapped by description and the
+        # capture goes back Home afterwards for the next tab.
+        point = centre_of(xml, tab, by_description=(tab == "Settings"))
         if point is None:
             print(f"tab '{tab}' not on screen, skipping")
             continue
         adb("shell", "input", "tap", str(point[0]), str(point[1]))
         time.sleep(2)
         screencap(f"{index:02d}-{tab.lower()}.png")
+        if tab == "Settings":
+            back = centre_of(ui_xml(), "Home")
+            if back is not None:
+                adb("shell", "input", "tap", str(back[0]), str(back[1]))
+                time.sleep(1)
 
 
 if __name__ == "__main__":
