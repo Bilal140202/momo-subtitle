@@ -133,10 +133,47 @@ object CueBuilder {
  * it was, so a run without the original pass exports exactly as before.
  */
 object Bilingual {
-    fun withOriginalLine(cues: List<Cue>): List<Cue> = cues.map { cue ->
+    /**
+     * Japanese, Chinese and Korean have no spaces, so one "word" can be a whole
+     * sentence and the burn-in layout has nothing to break on. Lines are broken
+     * here instead, counting a wide character as two columns.
+     */
+    fun wrapOriginal(text: String, maxColumns: Int): List<String> {
+        val clean = text.trim()
+        if (clean.isEmpty()) return emptyList()
+        if (maxColumns <= 0) return listOf(clean)
+        val out = ArrayList<String>()
+        val current = StringBuilder()
+        var width = 0
+        for (ch in clean) {
+            val w = displayWidth(ch)
+            if (width + w > maxColumns && current.isNotEmpty()) {
+                out += current.toString().trim()
+                current.setLength(0)
+                width = 0
+            }
+            current.append(ch)
+            width += w
+        }
+        if (current.isNotEmpty()) out += current.toString().trim()
+        return out.filter { it.isNotEmpty() }
+    }
+
+    fun displayWidth(ch: Char): Int = when (Character.UnicodeScript.of(ch.code)) {
+        Character.UnicodeScript.HAN,
+        Character.UnicodeScript.HIRAGANA,
+        Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.HANGUL -> 2
+        else -> if (ch.code in 0x3000..0x303F || ch.code in 0xFF01..0xFF60) 2 else 1
+    }
+
+    fun withOriginalLine(
+        cues: List<Cue>,
+        rules: SubtitleRules = SubtitleRules()
+    ): List<Cue> = cues.map { cue ->
         val original = cue.originalText?.trim()
         if (original.isNullOrBlank() || original == cue.lines.joinToString(" ").trim()) cue
-        else cue.copy(lines = listOf(original) + cue.lines)
+        else cue.copy(lines = wrapOriginal(original, rules.maxCharsPerLine) + cue.lines)
     }
 }
 

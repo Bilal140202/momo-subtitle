@@ -2,6 +2,7 @@ package com.momosubtitle.core.subtitles
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BilingualTest {
@@ -78,6 +79,20 @@ class BilingualTest {
         assertEquals(listOf("No original."), out[2].lines)
         val srt = SrtFormatter.format(out)
         assertEquals(true, srt.contains("こんにちは\nHello."))
+    }
+
+    @Test
+    fun aJapaneseLineWithNoSpacesIsBrokenSoItFitsTheFrame() {
+        val original = "イナグラの田田は、長野県、上田市の北東部に位置する田田。"
+        val lines = Bilingual.wrapOriginal(original, 42)
+        assertEquals(2, lines.size)
+        assertEquals(original, lines.joinToString(""))
+        assertTrue(lines.all { line -> line.sumOf { Bilingual.displayWidth(it) } <= 42 })
+    }
+
+    @Test
+    fun aShortOriginalStaysOneLine() {
+        assertEquals(listOf("こんにちは"), Bilingual.wrapOriginal("こんにちは", 42))
     }
 
     @Test
