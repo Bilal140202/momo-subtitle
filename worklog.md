@@ -316,3 +316,26 @@ session resumes from the last section of this file.
 - Next: the editor pass (tap seeks only, in-place editing, burn preset over the
   video, add caption, undo across navigation, Studio from Home), then export
   from the editor.
+
+## 2026-12-13 04:40 — [0.7.0] Caption language, two engines behind one interface
+- `Translator` (prepare/translate/close) with `Translation.engine(context)` as the
+  only entry point. ML Kit when Google Play services is present, OPUS-MT int8 on
+  ONNX Runtime when it is not; chosen once, never surfaced in the UI.
+- OPUS-MT: Helsinki-NLP opus-mt-ja-en and opus-mt-en-hi, Apache-2.0, int8 ONNX.
+  Per direction: encoder 50.7 MB + first-step decoder 57.6 MB + cached decoder
+  54.4 MB + vocab 1.8 MB. Served from this repo's own release `mt-models-v1`,
+  SHA-256 checked by the app, resumable .part download like the speech model.
+  The merged single-decoder graph would have been 108 MB per direction but its
+  int8 export fails on a zero-length KV reshape, so both decoder graphs ship.
+- Tokenizer: Unigram Viterbi over the model's own vocabulary (vocab.tsv), with
+  the metaspace convention; unit tested in :core:translation.
+- Routing goes through English (no direct ja-hi model exists): ja->en then
+  en->hi. Greedy decoding with the KV cache: beam search reads slightly better
+  and costs about four times the compute on a phone.
+- Import screen: caption-language picker now offers only what the device's
+  engine can actually produce.
+- CI: two emulator legs, one without Play services (proves OPUS) and one with
+  (proves ML Kit), each asserting the engine it got.
+- Next: the editor pass on top (in-place editing is in; tap-seeks-only, add-line,
+  undo across navigation and the Home entry need verification), then export from
+  the editor.
