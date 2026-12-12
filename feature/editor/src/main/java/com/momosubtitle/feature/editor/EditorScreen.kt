@@ -416,8 +416,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
 
         // ---- Cue list: tapping moves the video there, nothing else ----
         LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             state = listState,
-            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = Spacing.xl,
                 end = Spacing.xl,
