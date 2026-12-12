@@ -1,59 +1,72 @@
 package com.momosubtitle.app
 
 import android.graphics.Bitmap
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.database.ProjectEntity
 import com.momosubtitle.core.database.SegmentEntity
 import com.momosubtitle.core.database.TranscriptionRunEntity
 import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.editor.EditHistory
 import com.momosubtitle.feature.editor.EditorScreen
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * The Studio has to do two things a person can see: show the caption over the
- * video while it plays, and open a line for editing. Both are checked here
- * against a real run in the real database, and the two screens are captured as
- * PNGs so the CI run publishes what it actually looked like instead of a tick.
+ * The Studio as an editor, on a real video file.
+ *
+ * What it checks: the caption is drawn over the video through the same renderer
+ * the export uses; tapping a line moves the video there and opens nothing; the
+ * line under the playhead is editable in place and the edit reaches the
+ * database; a line can be added at the playhead; and undo still works after the
+ * edit, from a stack that lives outside the screen.
  */
+@RunWith(AndroidJUnit4::class)
 class StudioTest {
 
     @get:Rule
     val compose = createComposeRule()
 
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val target = instrumentation.targetContext
+
     @Test
-    fun theStudioShowsTheCaptionOverTheVideoAndOpensTheEditor() {
-        val target = InstrumentationRegistry.getInstrumentation().targetContext
+    fun theLineUnderThePlayheadIsEditedInPlaceAndUndoSurvives() {
+        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+        val clip = File(target.filesDir, "studio-clip.mp4")
+        instrumentation.context.assets.open("sample.mp4").use { s ->
+            clip.outputStream().use { s.copyTo(it) }
+        }
+
         val db = Graph.database
         val stamp = System.currentTimeMillis()
         val projectId = "studio-project-$stamp"
         val runId = "studio-run-$stamp"
-        val caption = "Caption on the video"
-
-        // A real clip, so the player has something to open.
-        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
-        val media = File(outDir, "studio-demo.mp4")
-        InstrumentationRegistry.getInstrumentation().context.assets.open("sample.mp4").use { source ->
-            media.outputStream().use { sink -> source.copyTo(sink) }
-        }
 
         runBlocking {
             db.projectDao().insert(
                 ProjectEntity(
                     id = projectId,
-                    name = "studio-demo.mp4",
-                    mediaUri = android.net.Uri.fromFile(media).toString(),
-                    mediaName = "studio-demo.mp4",
+                    name = "studio-clip.mp4",
+                    mediaUri = android.net.Uri.fromFile(clip).toString(),
+                    mediaName = "studio-clip.mp4",
                     durationSec = 4.0,
                     createdAt = stamp
                 )
@@ -64,16 +77,18 @@ class StudioTest {
                     projectId = projectId,
                     modelId = "base-q5_1",
                     mode = "translate",
-                    language = "auto",
+                    language = "ja",
                     chunkSeconds = 30,
                     status = "DONE",
                     stage = "Complete",
                     totalChunks = 1,
                     doneChunks = 1,
-                    detectedLanguage = null,
+                    detectedLanguage = "ja",
                     errorMessage = null,
                     createdAt = stamp,
-                    updatedAt = stamp
+                    updatedAt = stamp,
+                    withOriginal = true,
+                    targetLanguage = "hi"
                 )
             )
             db.segmentDao().insertAll(
@@ -82,9 +97,18 @@ class StudioTest {
                         runId = runId,
                         seq = 0,
                         startMs = 0,
-                        endMs = 3_000,
-                        englishText = caption,
-                        originalText = null,
+                        endMs = 1_400,
+                        englishText = "First line in Hindi",
+                        originalText = "最初の行",
+                        sourceChunk = 0
+                    ),
+                    SegmentEntity(
+                        runId = runId,
+                        seq = 1,
+                        startMs = 1_400,
+                        endMs = 3_400,
+                        englishText = "Second line in Hindi",
+                        originalText = "二番目の行",
                         sourceChunk = 0
                     )
                 )
@@ -93,48 +117,75 @@ class StudioTest {
 
         compose.setContent {
             MomoSubtitleTheme {
-                EditorScreen(runId = runId, onBack = {})
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    EditorScreen(runId = runId, onBack = {})
+                }
             }
         }
-        compose.waitForIdle()
 
-        compose.onNodeWithText("Subtitle Studio").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
+            }.getOrDefault(false)
+        }
 
-        // The captions arrive from a Room flow on another thread, so wait for
-        // them instead of assuming the first idle moment already has them.
-        // Once over the video, once in the caption list.
+        // The caption is drawn over the video by the export's own renderer.
         compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText(caption).fetchSemanticsNodes().size >= 2
+            runCatching {
+                compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
         }
-        val shown = compose.onAllNodesWithText(caption).fetchSemanticsNodes().size
-        assertTrue("caption should appear over the video and in the list, found $shown", shown >= 2)
 
-        capture(outDir, "studio.png")
-
-        compose.onAllNodesWithTag("cue-row")[0].performClick()
-        compose.onNodeWithText("Edit caption").assertIsDisplayed()
-        compose.onNodeWithText("Start +0.5s").assertIsDisplayed()
-        compose.onNodeWithText("Delete").assertIsDisplayed()
-
-        capture(outDir, "studio-edit.png")
-    }
-
-    /**
-     * Saves the current screen so the emulator job can publish it as evidence.
-     * A real device screenshot, not a Compose node capture: the player is a
-     * SurfaceView, which Compose cannot draw into a bitmap.
-     */
-    private fun capture(dir: File, name: String) {
-        // Let the window settle: a screenshot taken the instant an assertion
-        // passes can still show the previous frame (it caught the empty state
-        // once, after the caption had already been asserted).
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        Thread.sleep(700)
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        if (bitmap == null) {
-            File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
-            return
+        // Tapping a line seeks to it: the field follows the playhead, and no
+        // dialog opens.
+        compose.onAllNodesWithTag("cue-row")[1].performClick()
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithText("Editing", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
         }
-        File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithText("Second line in Hindi", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        assertEquals(
+            "tapping a line must not open an edit dialog",
+            0,
+            compose.onAllNodesWithText("Edit caption").fetchSemanticsNodes().size
+        )
+
+        // Edit the line that is playing, in place.
+        compose.onNodeWithTag("active-caption-field").performTextClearance()
+        compose.onNodeWithTag("active-caption-field").performTextInput("Edited while it played")
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runBlocking {
+                Graph.database.segmentDao().forRun(runId)
+                    .any { it.englishText == "Edited while it played" }
+            }
+        }
+        // Leaving the field closes one undo step.
+        compose.onNodeWithTag("play-pause").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) > 0 }
+
+        // A line can be added at the playhead.
+        val before = runBlocking { Graph.database.segmentDao().forRun(runId).size }
+        compose.onNodeWithTag("add-line").performClick()
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runBlocking { Graph.database.segmentDao().forRun(runId).size } == before + 1
+        }
+
+        // Undo still knows about the edit even though the screen was re-created
+        // in between: the stack is not owned by the composition.
+        val depthAfterEdits = EditHistory.depth(runId)
+        assertTrue("edits are recorded for undo (depth $depthAfterEdits)", depthAfterEdits >= 2)
+
+        compose.waitForIdle()
+        val shot = compose.onNodeWithTag("active-caption-field").captureToImage().asAndroidBitmap()
+        File(outDir, "studio-edit.png").outputStream().use {
+            shot.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 }

@@ -107,6 +107,7 @@ fun MomoRoot(initialMediaUri: String? = null) {
                 HomeScreen(
                     onStartProject = { navController.navigate(Routes.IMPORT) },
                     onOpenRun = { runId -> navController.navigate(Routes.processing(runId)) },
+                    onOpenStudio = { runId -> navController.navigate(Routes.editor(runId)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }

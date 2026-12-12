@@ -1,15 +1,15 @@
 package com.momosubtitle.feature.editor
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,14 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,7 +43,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,11 +50,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,22 +67,25 @@ import androidx.media3.ui.PlayerView
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.database.SegmentEntity
+import com.momosubtitle.core.render.CaptionRenderer
+import com.momosubtitle.core.render.CaptionStyle
 import com.momosubtitle.core.ui.CaptionAmber
-import com.momosubtitle.core.ui.IndigoPrimary
-import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.EmptyStateView
+import com.momosubtitle.core.ui.IndigoPrimary
 import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.Motion
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Subtitle Studio: the video plays with its captions drawn over it, so sync can
- * be checked instead of guessed, and any line can be corrected in place.
+ * Subtitle Studio: the video plays with the caption drawn exactly the way the
+ * export draws it, and the line being spoken is the one you edit — while it
+ * plays. Tapping a line moves the video there; it does not open a dialog.
  *
- * The caption here uses the same look as the burn-in preset, so what is on
- * screen is what gets written onto the exported video.
+ * Every change is written straight to the database, and the undo stack lives in
+ * [EditHistory], so leaving the screen and coming back does not lose it.
  */
 @Composable
 fun EditorScreen(runId: String, onBack: () -> Unit) {
@@ -89,10 +94,16 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
     val run by db.runDao().observe(runId).collectAsState(initial = null)
     val project = projects.firstOrNull { it.id == run?.projectId }
+    val showSpoken = run?.withOriginal == true
+
+    val ordered = remember(segments) { segments.sortedBy { it.startMs } }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
+    val listState = rememberLazyListState()
+
+    var style by remember { mutableStateOf(CaptionStyle.CLEAN) }
 
     val mediaUri = project?.mediaUri
     LaunchedEffect(mediaUri) {
@@ -105,8 +116,6 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         onDispose { exoPlayer.release() }
     }
 
-    // Only assign when the position actually moved, so a paused player does not
-    // recompose twice a second for nothing.
     var positionMs by remember { mutableStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -114,36 +123,71 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             val current = exoPlayer.currentPosition
             if (current != positionMs) positionMs = current
             if (isPlaying != exoPlayer.isPlaying) isPlaying = exoPlayer.isPlaying
-            delay(120)
+            delay(100)
         }
     }
 
-    val active = segments.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs }
-    val history = remember { mutableStateListOf<SegmentEntity>() }
+    val active = ordered.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs }
 
-    var editing by remember { mutableStateOf<SegmentEntity?>(null) }
+    // The line the editor is pointed at: the one under the playhead, unless the
+    // field has focus — then it stays put so the playhead cannot move the text
+    // out from under the fingers.
+    var pinned by remember { mutableStateOf<SegmentEntity?>(null) }
+    val target = pinned ?: active
     var draft by remember { mutableStateOf("") }
+    var sessionBefore by remember { mutableStateOf<SegmentEntity?>(null) }
+    var undoDepth by remember { mutableStateOf(EditHistory.depth(runId)) }
 
-    fun saveText(segment: SegmentEntity, text: String) {
-        history.add(segment)
-        scope.launch { db.segmentDao().updateEnglish(segment.id, text) }
+    LaunchedEffect(target?.id) {
+        draft = target?.englishText.orEmpty()
     }
 
-    fun nudge(segment: SegmentEntity, startDelta: Long, endDelta: Long) {
-        history.add(segment)
-        val start = (segment.startMs + startDelta).coerceAtLeast(0)
-        val end = (segment.endMs + endDelta).coerceAtLeast(start + 200)
-        scope.launch { db.segmentDao().updateTimes(segment.id, start, end) }
+    fun commitSession() {
+        val before = sessionBefore ?: return
+        if (draft == before.englishText) return
+        EditHistory.pushText(runId, before.id, before.englishText, draft)
+        undoDepth = EditHistory.depth(runId)
     }
 
-    fun remove(segment: SegmentEntity) {
-        history.add(segment)
+    fun addLineHere() {
+        val start = positionMs
+        val end = start + 2_000
+        val nextSeq = (ordered.maxOfOrNull { it.seq } ?: -1) + 1
+        val fresh = SegmentEntity(
+            runId = runId,
+            seq = nextSeq,
+            startMs = start,
+            endMs = end,
+            englishText = "",
+            originalText = null,
+            sourceChunk = -1
+        )
+        scope.launch {
+            db.segmentDao().insertAll(listOf(fresh))
+            // Keep the order the video plays in, not the order lines were added.
+            db.segmentDao().forRun(runId).sortedBy { it.startMs }.forEachIndexed { i, s ->
+                if (s.seq != i) db.segmentDao().updateSeq(s.id, i)
+            }
+            db.segmentDao().forRun(runId)
+                .firstOrNull { it.startMs == start && it.endMs == end && it.englishText.isEmpty() }
+                ?.let { EditHistory.pushInsert(runId, it) }
+            undoDepth = EditHistory.depth(runId)
+        }
+    }
+
+    fun deleteLine(segment: SegmentEntity) {
+        EditHistory.pushDelete(runId, segment)
+        undoDepth = EditHistory.depth(runId)
+        pinned = null
         scope.launch { db.segmentDao().deleteById(segment.id) }
     }
 
     fun undo() {
-        val previous = history.removeLastOrNull() ?: return
-        scope.launch { db.segmentDao().restore(previous) }
+        scope.launch {
+            EditHistory.undo(runId, db.segmentDao())
+            undoDepth = EditHistory.depth(runId)
+            pinned = null
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -154,7 +198,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     "Subtitle Studio",
                     style = MaterialTheme.typography.titleMedium,
@@ -162,16 +206,21 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    if (segments.size == 1) "1 caption, tap it to fix it"
-                    else "${segments.size} captions, tap one to fix it",
+                    if (ordered.size == 1) "1 caption, edit it as it plays"
+                    else "${ordered.size} captions, edit them as they play",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                     color = Slate500
                 )
             }
+            TextButton(onClick = { undo() }, enabled = undoDepth > 0) {
+                Text("Undo", style = MaterialTheme.typography.labelLarge)
+            }
         }
 
         if (project != null) {
-            // ---- Player, with the caption drawn the way the export draws it ----
+            // ---- Player, with the caption drawn by the export's own renderer ----
+            var boxWidth by remember { mutableStateOf(0) }
+            var boxHeight by remember { mutableStateOf(0) }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -179,6 +228,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black)
                     .aspectRatio(16f / 9f)
+                    .onSizeChanged {
+                        boxWidth = it.width
+                        boxHeight = it.height
+                    }
             ) {
                 AndroidView(
                     factory = { ctx ->
@@ -190,41 +243,42 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxSize()
                 )
 
-                val captionText = active?.let { cue ->
-                    cue.englishText.ifBlank { cue.originalText.orEmpty() }
+                val lines = active?.let { cue ->
+                    val caption = cue.englishText.ifBlank { cue.originalText.orEmpty() }
+                    if (showSpoken && cue.englishText.isNotBlank()) {
+                        listOfNotNull(cue.originalText?.takeIf { it.isNotBlank() }, caption)
+                    } else {
+                        listOf(caption)
+                    }
                 }.orEmpty()
 
-                Crossfade(
-                    targetState = captionText,
-                    animationSpec = tween(Motion.fast),
-                    label = "caption",
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp, start = 16.dp, end = 16.dp)
-                ) { text ->
-                    if (text.isNotBlank()) {
-                        Text(
-                            text,
-                            modifier = Modifier
-                                .background(
-                                    Color.Black.copy(alpha = 0.55f),
-                                    RoundedCornerShape(10.dp)
-                                )
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium
+                val overlay = remember(lines, style, boxWidth, boxHeight) {
+                    if (boxWidth > 1 && boxHeight > 1 && lines.any { it.isNotBlank() }) {
+                        CaptionRenderer.render(
+                            CaptionRenderer.displayText(lines, style),
+                            style,
+                            boxWidth,
+                            boxHeight
                         )
+                    } else {
+                        null
                     }
+                }
+                overlay?.let {
+                    Image(
+                        bitmap = it.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize().testTag("caption-overlay")
+                    )
                 }
             }
 
-            // ---- Transport: one control that matters, plus the clock ----
+            // ---- Transport ----
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Spacing.xl, vertical = Spacing.md),
+                    .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -232,9 +286,12 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(44.dp)
                 ) {
-                    IconButton(onClick = {
-                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                    }) {
+                    IconButton(
+                        onClick = {
+                            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        },
+                        modifier = Modifier.testTag("play-pause")
+                    ) {
                         Icon(
                             Icons.Filled.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
@@ -244,7 +301,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.width(Spacing.md))
                 Column(Modifier.weight(1f)) {
-                    val total = (exoPlayer.duration.takeIf { it > 0 } ?: 0L)
+                    val total = exoPlayer.duration.takeIf { it > 0 } ?: 0L
                     LinearProgressIndicator(
                         progress = {
                             if (total > 0) (positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -265,14 +322,88 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.width(Spacing.md))
-                TextButton(onClick = { undo() }, enabled = history.isNotEmpty()) {
-                    Text("Undo", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(Spacing.sm))
+                TextButton(onClick = { addLineHere() }, modifier = Modifier.testTag("add-line")) {
+                    Text("Add line", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+
+            // ---- The line being spoken, editable in place ----
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    if (pinned != null) IndigoPrimary.copy(alpha = 0.6f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.xl)
+            ) {
+                Column(Modifier.padding(Spacing.md)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            target?.let {
+                                "Editing ${TimeFormat.stamp(it.startMs)} → ${TimeFormat.stamp(it.endMs)}"
+                            } ?: "Nothing under the playhead",
+                            style = MonoSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (target != null) {
+                            TextButton(onClick = { deleteLine(target) }) {
+                                Text("Delete", color = CaptionAmber)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = {
+                            draft = it
+                            target?.let { segment ->
+                                scope.launch { db.segmentDao().updateEnglish(segment.id, it) }
+                            }
+                        },
+                        enabled = target != null,
+                        placeholder = { Text("Type the line you hear") },
+                        minLines = 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("active-caption-field")
+                            .onFocusChanged { focus ->
+                                if (focus.isFocused) {
+                                    if (pinned == null) {
+                                        pinned = target
+                                        sessionBefore = target
+                                    }
+                                } else if (pinned != null) {
+                                    commitSession()
+                                    pinned = null
+                                    sessionBefore = null
+                                }
+                            },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            focusedBorderColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CaptionStyle.PRESETS.forEach { preset ->
+                            FilterChip(
+                                selected = style.label == preset.label,
+                                onClick = { style = preset },
+                                shape = MaterialTheme.shapes.small,
+                                label = { Text(preset.label) }
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        if (segments.isEmpty()) {
+        if (ordered.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Filled.Edit,
                 title = "No captions yet",
@@ -283,8 +414,9 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             return@Column
         }
 
-        // ---- Cue list: time rail on the left, words on the right ----
+        // ---- Cue list: tapping moves the video there, nothing else ----
         LazyColumn(
+            state = listState,
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = Spacing.xl,
@@ -294,7 +426,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            items(segments, key = { it.id }) { segment ->
+            items(ordered, key = { it.id }) { segment ->
                 val isActive = active?.id == segment.id
                 val background by animateColorAsState(
                     targetValue = if (isActive) {
@@ -318,12 +450,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         .testTag("cue-row")
                         .clickable {
                             exoPlayer.seekTo(segment.startMs)
-                            editing = segment
-                            draft = segment.englishText.ifBlank { segment.originalText.orEmpty() }
+                            pinned = null
                         }
                 ) {
                     Row(Modifier.fillMaxWidth().padding(Spacing.md)) {
-                        // Time rail.
                         Column(Modifier.width(64.dp)) {
                             Text(
                                 TimeFormat.clock(segment.startMs),
@@ -347,13 +477,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            val original = segment.originalText
-                            if (segment.englishText.isNotBlank() && !original.isNullOrBlank() &&
-                                original != segment.englishText
+                            val spoken = segment.originalText
+                            if (showSpoken && segment.englishText.isNotBlank() &&
+                                !spoken.isNullOrBlank() && spoken != segment.englishText
                             ) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    original,
+                                    spoken,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -365,72 +495,9 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         }
     }
 
-    editing?.let { segment ->
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = {
-                Column {
-                    Text("Edit caption", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "${TimeFormat.stamp(segment.startMs)} → ${TimeFormat.stamp(segment.endMs)}",
-                        style = MonoSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        label = { Text("Caption text") },
-                        minLines = 2,
-                        modifier = Modifier.fillMaxWidth(),
-                        // The dialog sits on Slate700 and the scheme's outline is
-                        // Slate700 too, so the field had no visible edge at all.
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            focusedBorderColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                    Spacer(Modifier.height(Spacing.md))
-                    Text(
-                        "Nudge the timing",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(Spacing.xs))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { nudge(segment, -500, 0); editing = null }) {
-                            Text("Start -0.5s")
-                        }
-                        TextButton(onClick = { nudge(segment, 500, 0); editing = null }) {
-                            Text("Start +0.5s")
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(onClick = { nudge(segment, 0, -500); editing = null }) {
-                            Text("End -0.5s")
-                        }
-                        TextButton(onClick = { nudge(segment, 0, 500); editing = null }) {
-                            Text("End +0.5s")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { saveText(segment, draft); editing = null }) { Text("Save") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { remove(segment); editing = null }) {
-                        Text("Delete", color = CaptionAmber)
-                    }
-                    TextButton(onClick = { editing = null }) { Text("Cancel") }
-                }
-            }
-        )
+    // Keep the line being spoken in view while it plays.
+    LaunchedEffect(active?.id) {
+        val index = ordered.indexOfFirst { it.id == active?.id }
+        if (index >= 0) runCatching { listState.animateScrollToItem(index) }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -75,6 +77,7 @@ import com.momosubtitle.core.ui.WarnAmber
 fun HomeScreen(
     onStartProject: () -> Unit,
     onOpenRun: (String) -> Unit,
+    onOpenStudio: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {}
 ) {
     val db = Graph.database
@@ -210,7 +213,8 @@ fun HomeScreen(
             ProjectCard(
                 project = project,
                 run = run,
-                onClick = { onOpenRun(run.id) }
+                onClick = { onOpenRun(run.id) },
+                onOpenStudio = { onOpenStudio(run.id) }
             )
         }
     }
@@ -238,7 +242,8 @@ private fun Figure(value: String, label: String) {
 private fun ProjectCard(
     project: ProjectEntity?,
     run: TranscriptionRunEntity,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onOpenStudio: () -> Unit
 ) {
     val title = project?.name ?: "Untitled project"
     val duration = TimeFormat.duration(project?.durationSec ?: 0.0)
@@ -277,6 +282,18 @@ private fun ProjectCard(
                 )
                 Spacer(Modifier.height(6.dp))
                 StatusTag(run)
+            }
+            if (run.status == RunStatus.DONE.name || run.status == RunStatus.PARTIAL.name) {
+                IconButton(
+                    onClick = onOpenStudio,
+                    modifier = Modifier.testTag("open-studio")
+                ) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = "Open in Studio",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }
