@@ -260,3 +260,7 @@ session resumes from the last section of this file.
   from the API 35 run.
 - Next: real-phone QA (unchanged); a full store screenshot set from a capture
   pass at 1080x1920.
+
+## 2026-12-12 23:59 — [0.6.0] Signing key rotated again, with a backup
+- Live key had no readable keystore copy (CI secret only). Replaced it: new PKCS12 keystore, backed up privately to Drive (apps/momosubtitle) before the CI secrets were set. Retired keys stay as they were.
+- 0.6.0, versionCode 10. 0.5.x does not update over it (one uninstall).
