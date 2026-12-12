@@ -416,7 +416,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
 
         // ---- Cue list: tapping moves the video there, nothing else ----
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            // weight, not fillMaxSize: the player and the editor card sit above
+            // it, and a full-size list in a Column gets no room and composes
+            // nothing.
+            modifier = Modifier.fillMaxWidth().weight(1f),
             state = listState,
             contentPadding = PaddingValues(
                 start = Spacing.xl,
