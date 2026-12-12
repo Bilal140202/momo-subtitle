@@ -9,7 +9,9 @@ data class ImportRequest(
     val mode: String,
     /** ISO code ("ko", "zh", "th", "ja", "en") or "auto". */
     val language: String,
-    val chunkSeconds: Int
+    val chunkSeconds: Int,
+    /** Also run the original-language pass, so lines can be exported bilingual. Costs a second pass. */
+    val withOriginal: Boolean = false
 )
 
 enum class RunStatus {

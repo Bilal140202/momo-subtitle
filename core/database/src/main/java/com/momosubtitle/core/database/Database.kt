@@ -1,6 +1,7 @@
 package com.momosubtitle.core.database
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,6 +13,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "projects")
@@ -39,7 +42,9 @@ data class TranscriptionRunEntity(
     val detectedLanguage: String?,
     val errorMessage: String?,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** True when a second, original-language pass ran beside the English one. */
+    @ColumnInfo(defaultValue = "0") val withOriginal: Boolean = false
 )
 
 @Entity(tableName = "chunks", indices = [Index("runId")])
@@ -158,7 +163,7 @@ interface SegmentDao {
         ChunkEntity::class,
         SegmentEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -168,8 +173,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun segmentDao(): SegmentDao
 
     companion object {
+        /** Keeps every existing project: the new column is added, nothing is rebuilt. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE runs ADD COLUMN withOriginal INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "momo-subtitle.db")
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration()
                 .build()
     }

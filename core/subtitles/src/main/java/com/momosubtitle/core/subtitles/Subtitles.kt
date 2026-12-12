@@ -81,7 +81,9 @@ object CueBuilder {
                 )
                 merged[merged.size - 1] = prev.copy(
                     lines = joined,
-                    endMs = maxOf(prev.endMs, cue.endMs)
+                    endMs = maxOf(prev.endMs, cue.endMs),
+                    originalText = listOfNotNull(prev.originalText, cue.originalText)
+                        .joinToString(" ").ifBlank { null }
                 )
             } else {
                 merged += cue
@@ -122,6 +124,58 @@ object CueBuilder {
             return kept
         }
         return lines
+    }
+}
+
+/**
+ * Bilingual output: the original-language line goes above the English lines.
+ * A cue whose original is missing, or is identical to the English, is left as
+ * it was, so a run without the original pass exports exactly as before.
+ */
+object Bilingual {
+    fun withOriginalLine(cues: List<Cue>): List<Cue> = cues.map { cue ->
+        val original = cue.originalText?.trim()
+        if (original.isNullOrBlank() || original == cue.lines.joinToString(" ").trim()) cue
+        else cue.copy(lines = listOf(original) + cue.lines)
+    }
+}
+
+/**
+ * Pairs the English segments of a translate pass with the original-language
+ * segments of a transcribe pass over the same audio. The two passes do not cut
+ * at the same instants, so each original segment goes to the English segment
+ * that contains its midpoint, or to the nearest one when it falls in a gap.
+ * Nothing is dropped: if a chunk has no English at all, the original segments
+ * are kept with an empty English line.
+ */
+object SegmentPairing {
+    fun pair(english: List<SubtitleSegment>, original: List<SubtitleSegment>): List<SubtitleSegment> {
+        val cleanOriginal = original.filter { it.text.isNotBlank() }
+        if (cleanOriginal.isEmpty()) return english
+        if (english.isEmpty()) {
+            return cleanOriginal.map {
+                SubtitleSegment(it.startMs, it.endMs, "", it.text.trim(), it.sourceChunk)
+            }
+        }
+        val buckets = List(english.size) { mutableListOf<SubtitleSegment>() }
+        for (o in cleanOriginal) {
+            val mid = (o.startMs + o.endMs) / 2
+            var idx = english.indexOfFirst { mid >= it.startMs && mid < it.endMs }
+            if (idx < 0) idx = english.indices.minByOrNull { distance(mid, english[it]) } ?: 0
+            buckets[idx] += o
+        }
+        return english.mapIndexed { i, e ->
+            e.copy(
+                originalText = buckets[i].sortedBy { it.startMs }
+                    .joinToString(" ") { it.text.trim() }.ifBlank { null }
+            )
+        }
+    }
+
+    private fun distance(mid: Long, s: SubtitleSegment): Long = when {
+        mid < s.startMs -> s.startMs - mid
+        mid >= s.endMs -> mid - s.endMs + 1
+        else -> 0
     }
 }
 

@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -96,6 +97,7 @@ fun ImportScreen(
     var mediaSize by remember { mutableStateOf(-1L) }
     var mode by remember { mutableStateOf("translate") }
     var language by remember { mutableStateOf("auto") }
+    var withOriginal by remember { mutableStateOf(false) }
     var chunkSeconds by remember { mutableStateOf(30) }
     var modelId by remember(settings?.activeModelId) {
         mutableStateOf(settings?.activeModelId ?: "base-q5_1")
@@ -153,7 +155,8 @@ fun ImportScreen(
                         modelId = modelId,
                         mode = mode,
                         language = language,
-                        chunkSeconds = chunkSeconds
+                        chunkSeconds = chunkSeconds,
+                        withOriginal = withOriginal && mode == "translate"
                     )
                 )
                 // Hand the run to the foreground service so it keeps
@@ -376,6 +379,35 @@ fun ImportScreen(
             GroupNote(
                 "Mixed-language interviews should stay on Auto detect: the language is re-detected per chunk."
             )
+        }
+
+        if (mode == "translate") {
+            OptionGroup("Original-language line") {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Also keep what was said",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "Exports and burned-in captions show the original line above the English.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.width(Spacing.md))
+                    Switch(
+                        checked = withOriginal,
+                        onCheckedChange = { withOriginal = it }
+                    )
+                }
+                GroupNote("Takes about twice as long: Whisper listens to every chunk a second time. Off by default.")
+            }
         }
 
         OptionGroup("Chunk length") {

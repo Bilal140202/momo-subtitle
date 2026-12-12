@@ -1,0 +1,68 @@
+package com.momosubtitle.core.subtitles
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class BilingualTest {
+
+    private fun seg(start: Long, end: Long, text: String) = SubtitleSegment(start, end, text)
+
+    @Test
+    fun originalGoesToTheEnglishSegmentThatContainsItsMidpoint() {
+        val english = listOf(seg(0, 4000, "Hello there."), seg(4000, 8000, "How are you?"))
+        val original = listOf(seg(0, 1800, "こんにちは"), seg(2000, 3800, "そこの人"), seg(4200, 7600, "お元気ですか"))
+        val out = SegmentPairing.pair(english, original)
+        assertEquals("こんにちは そこの人", out[0].originalText)
+        assertEquals("お元気ですか", out[1].originalText)
+        assertEquals("Hello there.", out[0].text)
+    }
+
+    @Test
+    fun anOriginalInAGapGoesToTheNearestEnglishSegment() {
+        val english = listOf(seg(0, 2000, "One."), seg(6000, 8000, "Two."))
+        val out = SegmentPairing.pair(english, listOf(seg(3000, 3400, "gap line")))
+        assertEquals("gap line", out[0].originalText)
+        assertNull(out[1].originalText)
+    }
+
+    @Test
+    fun noEnglishKeepsTheOriginalWithAnEmptyEnglishLine() {
+        val out = SegmentPairing.pair(emptyList(), listOf(seg(0, 1000, "  words  ")))
+        assertEquals(1, out.size)
+        assertEquals("", out[0].text)
+        assertEquals("words", out[0].originalText)
+    }
+
+    @Test
+    fun noOriginalLeavesTheEnglishUntouched() {
+        val english = listOf(seg(0, 1000, "Only English."))
+        assertEquals(english, SegmentPairing.pair(english, emptyList()))
+    }
+
+    @Test
+    fun bilingualPutsTheOriginalAboveTheEnglishAndLeavesPlainCuesAlone() {
+        val cues = listOf(
+            Cue(0, 2000, listOf("Hello."), "こんにちは"),
+            Cue(2000, 4000, listOf("Same."), "Same."),
+            Cue(4000, 6000, listOf("No original."), null)
+        )
+        val out = Bilingual.withOriginalLine(cues)
+        assertEquals(listOf("こんにちは", "Hello."), out[0].lines)
+        assertEquals(listOf("Same."), out[1].lines)
+        assertEquals(listOf("No original."), out[2].lines)
+        val srt = SrtFormatter.format(out)
+        assertEquals(true, srt.contains("こんにちは\nHello."))
+    }
+
+    @Test
+    fun mergingTinyCuesKeepsBothOriginals() {
+        val segs = listOf(
+            SubtitleSegment(0, 1500, "A long enough first caption here", "一つ目"),
+            SubtitleSegment(1600, 2200, "Ok.", "はい")
+        )
+        val cues = CueBuilder.build(segs)
+        assertEquals(1, cues.size)
+        assertEquals("一つ目 はい", cues[0].originalText)
+    }
+}

@@ -83,11 +83,20 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
     val exporter = remember { SubtitleFileExporter(context) }
     val project = projects.firstOrNull { it.id == run?.projectId }
 
-    fun cues() = CueBuilder.build(
-        segments.map {
-            SubtitleSegment(it.startMs, it.endMs, it.englishText.ifBlank { it.originalText.orEmpty() })
-        }
-    )
+    fun cues(): List<com.momosubtitle.core.subtitles.Cue> {
+        val bilingual = run?.withOriginal == true
+        val built = CueBuilder.build(
+            segments.map {
+                SubtitleSegment(
+                    it.startMs,
+                    it.endMs,
+                    it.englishText.ifBlank { it.originalText.orEmpty() },
+                    if (bilingual) it.originalText else null
+                )
+            }
+        )
+        return if (bilingual) com.momosubtitle.core.subtitles.Bilingual.withOriginalLine(built) else built
+    }
 
     val srtLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/x-subrip")

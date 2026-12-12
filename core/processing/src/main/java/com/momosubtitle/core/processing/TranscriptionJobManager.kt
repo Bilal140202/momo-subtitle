@@ -18,6 +18,8 @@ import com.momosubtitle.core.models.ModelCatalog
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.speech.WhisperEngine
 import com.momosubtitle.core.storage.MomoPaths
+import com.momosubtitle.core.subtitles.SegmentPairing
+import com.momosubtitle.core.subtitles.SubtitleSegment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,7 +84,8 @@ class TranscriptionJobManager(
                 detectedLanguage = null,
                 errorMessage = null,
                 createdAt = now,
-                updatedAt = now
+                updatedAt = now,
+                withOriginal = request.withOriginal && request.mode == "translate"
             )
         )
         start(runId)
@@ -220,7 +223,31 @@ class TranscriptionJobManager(
                             translate,
                             run.language
                         )
-                        val segments = result.segments.mapIndexed { i, s ->
+                        val segments = if (translate && run.withOriginal) {
+                            // Second pass over the same audio, in the spoken language, so the
+                            // original line is real and not a copy of the English one.
+                            val originalPass = engine.transcribe(
+                                chunkWav.absolutePath, threads, false, run.language
+                            )
+                            SegmentPairing.pair(
+                                result.segments.map {
+                                    SubtitleSegment(it.startMs, it.endMs, it.text.trim())
+                                },
+                                originalPass.segments.map {
+                                    SubtitleSegment(it.startMs, it.endMs, it.text.trim())
+                                }
+                            ).mapIndexed { i, s ->
+                                SegmentEntity(
+                                    runId = runId,
+                                    seq = chunk.index * 1_000_000 + i,
+                                    startMs = chunk.startMs + s.startMs,
+                                    endMs = chunk.startMs + s.endMs,
+                                    englishText = s.text,
+                                    originalText = s.originalText,
+                                    sourceChunk = chunk.index
+                                )
+                            }
+                        } else result.segments.mapIndexed { i, s ->
                             SegmentEntity(
                                 runId = runId,
                                 seq = chunk.index * 1_000_000 + i,
