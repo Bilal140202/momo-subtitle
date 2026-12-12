@@ -1,6 +1,8 @@
 package com.momosubtitle.feature.home
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,17 +32,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.RunStatus
+import com.momosubtitle.core.database.ProjectEntity
 import com.momosubtitle.core.database.TranscriptionRunEntity
+import com.momosubtitle.core.media.Thumbnailer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.momosubtitle.core.ui.ErrRed
 import com.momosubtitle.core.ui.IndigoPrimary
 import com.momosubtitle.core.ui.OkGreen
@@ -193,8 +208,7 @@ fun HomeScreen(
         items(runs, key = { it.id }) { run ->
             val project = projects.firstOrNull { it.id == run.projectId }
             ProjectCard(
-                title = project?.name ?: "Untitled project",
-                duration = TimeFormat.duration(project?.durationSec ?: 0.0),
+                project = project,
                 run = run,
                 onClick = { onOpenRun(run.id) }
             )
@@ -222,11 +236,12 @@ private fun Figure(value: String, label: String) {
 /** The MomoStack card: 16 dp radius, surface fill, hairline border, poster on the left. */
 @Composable
 private fun ProjectCard(
-    title: String,
-    duration: String,
+    project: ProjectEntity?,
     run: TranscriptionRunEntity,
     onClick: () -> Unit
 ) {
+    val title = project?.name ?: "Untitled project"
+    val duration = TimeFormat.duration(project?.durationSec ?: 0.0)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,22 +255,11 @@ private fun ProjectCard(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(width = 80.dp, height = 60.dp)
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        RoundedCornerShape(10.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Slate400,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            PosterFrame(
+                projectId = project?.id,
+                mediaUri = project?.mediaUri.orEmpty(),
+                durationSec = project?.durationSec ?: 0.0
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -274,6 +278,53 @@ private fun ProjectCard(
                 Spacer(Modifier.height(6.dp))
                 StatusTag(run)
             }
+        }
+    }
+}
+
+/**
+ * The tile image: one real frame out of the source video, pulled once and kept
+ * in the app's own storage. When no frame can be had — a missing file, a codec
+ * the phone cannot decode, a project that predates the extraction — the tile
+ * falls back to the play glyph instead of showing an empty box.
+ */
+@Composable
+private fun PosterFrame(projectId: String?, mediaUri: String, durationSec: Double) {
+    val context = LocalContext.current
+    var frame by remember(projectId, mediaUri) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(projectId, mediaUri) {
+        if (projectId == null) return@LaunchedEffect
+        val poster = Thumbnailer(context).poster(projectId, mediaUri, durationSec)
+        frame = poster?.let { file ->
+            withContext(Dispatchers.IO) {
+                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .size(width = 80.dp, height = 60.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        val bitmap = frame
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = "Poster frame from the video",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = "No poster frame yet",
+                tint = Slate400,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

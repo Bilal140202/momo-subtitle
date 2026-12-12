@@ -31,6 +31,7 @@ kotlin {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))
+    implementation(project(":core:media"))
     implementation(project(":core:ui"))
 
     implementation(platform(libs.androidx.compose.bom))
