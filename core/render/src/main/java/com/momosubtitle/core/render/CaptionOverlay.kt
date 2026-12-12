@@ -78,7 +78,10 @@ internal class CaptionOverlay(
                 Typeface.SANS_SERIF,
                 if (captionStyle.bold) Typeface.BOLD else Typeface.NORMAL
             )
-            textAlign = Paint.Align.CENTER
+            // StaticLayout centres each line itself. Leaving the paint centred as
+            // well draws every line centred on the layout's middle, so a long line
+            // hangs off the left edge of the frame instead of sitting under it.
+            textAlign = Paint.Align.LEFT
         }
 
         val maxWidth = (frameWidth * 0.92f).toInt().coerceAtLeast(16)
