@@ -44,7 +44,16 @@ class ScreenShotTest {
                 }
             }
         }
-        compose.waitForIdle()
+        // Wait for the composition to attach before asserting: on a slow
+        // emulator the first frame can arrive after waitForIdle returns, and
+        // asserting into an empty hierarchy reports "no compose hierarchies"
+        // instead of the thing being tested.
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithText("Choose audio or video")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
         compose.onNodeWithText("Choose audio or video").assertIsDisplayed()
         capture(outDir, "import.png")
     }
