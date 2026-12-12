@@ -57,7 +57,7 @@ class MlKitTranslator(private val context: Context) : Translator {
         }
     }
 
-    override suspend fun prepare(source: String, target: String) = withContext(Dispatchers.IO) {
+    override suspend fun prepare(source: String, target: String): Unit = withContext(Dispatchers.IO) {
         val client = client(source, target)
         try {
             Tasks.await(
@@ -72,6 +72,7 @@ class MlKitTranslator(private val context: Context) : Translator {
                 t
             )
         }
+        Unit
     }
 
     override suspend fun translate(text: String, source: String, target: String): String =
