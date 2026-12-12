@@ -211,3 +211,34 @@ session resumes from the last section of this file.
 - v0.2.0 tag force-moved to 79082ec; release 438427677 assets replaced
   (old APKs deleted, icon-fixed APKs uploaded); follow-up comment on #13.
 - Next: Moto G85 device QA; Phase 1 only on operator go-ahead.
+
+## 2026-12-12 17:45 — [0.5.0] Family icon, real poster frames, two-API CI
+
+- **Icon.** The launcher mark is now the family mark: the Momo mascot on the
+  sunset squircle with the caption pill (play triangle + two caption lines) on
+  its face, built from `momo_master_icon.svg` in the MomoStack repo so the
+  gradients, mascot, 120/512 radius, paws and sparkle are the family's, not a
+  lookalike. The card version that was offered first was dropped: at 48 px its
+  caption lines and paw highlights collapse, and its monochrome silhouette is a
+  solid block over the mascot's chin. The face pill is one solid shape at every
+  size and cuts a clean slot out of the head in monochrome.
+- Shipped: play-store 512 (no alpha), adaptive background + foreground +
+  monochrome at mdpi 108 through xxxhdpi 432, round icon, legacy 48/72/96/144/192,
+  1024x500 feature graphic, `store/` README with the geometry. The old vector
+  `drawable/ic_launcher_foreground.xml` is gone; the API 31 splash points at the
+  mipmap foreground.
+- **Poster tile.** `core/media/Thumbnailer` pulls a frame (10% in, so an opening
+  black frame is not the poster), scales to 480 px, writes it once to
+  `files/posters/<projectId>.jpg`. Home decodes it into the 80x60 tile; any
+  failure falls back to the play glyph. `feature:home` now depends on
+  `:core:media`.
+- **Test.** `HomePosterTest` renders Home against a real 10 s 640x360 H.264 clip
+  (Big Buck Bunny, CC-BY 3.0, `androidTest/assets/real-clip.mp4`) and asserts a
+  poster frame appears, then the no-video case and the fallback. Both shots land
+  in `files/burnin/home-thumb.png` and `home-fallback.png` for the CI artifact.
+- **CI.** The emulator job is a matrix over API 30 and API 35 (targetSdk), with
+  per-API artifact names, and pulls the two new Home screenshots.
+- **Version.** versionCode 8, versionName 0.5.0; notes in
+  `docs/WHATS_NEW_0.5.0.md`.
+- Next: real-phone QA (unchanged), and a Play listing pass once the operator
+  wants the store entry.
