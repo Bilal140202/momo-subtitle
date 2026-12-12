@@ -108,6 +108,7 @@ kotlin {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))
+    implementation(project(":core:media"))
     implementation(project(":core:models"))
     implementation(project(":core:processing"))
     implementation(project(":core:render"))
