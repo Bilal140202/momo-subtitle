@@ -94,9 +94,16 @@ jobs:
           path: dist/*.apk
 
   emulator:
-    name: Install and open on an emulator
+    name: Install and open on Android ${{ matrix.api-level }}
     runs-on: ubuntu-latest
     needs: build
+    strategy:
+      fail-fast: false
+      # The two Android versions this app is held to: 30 is the oldest the app
+      # supports in practice and what the previous releases were checked on,
+      # 35 is the targetSdk, where edge-to-edge and the themed-icon rules apply.
+      matrix:
+        api-level: [30, 35]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -116,7 +123,7 @@ jobs:
       - name: Install, launch and watch for a crash
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           disable-animations: true
@@ -146,7 +153,7 @@ jobs:
             adb install -r apk/app-debug-androidTest.apk
             adb shell am instrument -w -r com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             mkdir -p artifacts/burnin
-            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
+            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png home-thumb.png home-fallback.png; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
             ls -l artifacts/burnin
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the instrumented tests did not pass"; adb logcat -d | tail -200; exit 1)
 
@@ -154,7 +161,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-evidence
+          name: emulator-evidence-${{ matrix.api-level }}
           path: |
             screenshots/
             artifacts/
@@ -165,7 +172,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: momo-subtitle-screenshots
+          name: momo-subtitle-screenshots-${{ matrix.api-level }}
           path: shots/
           if-no-files-found: warn
 
