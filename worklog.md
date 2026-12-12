@@ -291,3 +291,28 @@ session resumes from the last section of this file.
   the UI suite (`-e notClass` / `-e class`), which stopped the UI tests from
   colliding with the transcription still running in the app process.
 - Next: real-phone QA (unchanged); Small-model translation comparison.
+
+## 2026-12-13 03:45 — [0.7.0 wip] The caption language is a choice
+- Pipeline: Whisper now only transcribes (`translate=false` always). A new
+  stage 6 fills the caption line: `Translation.engine(context)` returns a
+  `Translator` and `MlKitTranslator` is the only file that knows ML Kit exists,
+  so a bundled offline engine can replace it without touching the pipeline,
+  the editor or the exporter.
+- `ImportRequest.targetLanguage` ("en", "hi", … or "none" to keep the spoken
+  language), `runs.targetLanguage` (migration 2→3). Import screen: "Caption
+  language" picker replaces the old output-mode chips; the spoken line switch
+  no longer costs a second pass because the transcript is the first pass.
+- The second Whisper pass is gone, so a bilingual run is no longer ~2x slower;
+  the cost is one on-device translation call per caption.
+- Failure handling: a translation that cannot run (no Play services, model
+  download refused) leaves the spoken line intact and ends the run PARTIAL with
+  "N of M captions translated — <reason>".
+- Proof: `TranslationTest` runs the real Base model on the 20 s Japanese clip
+  with target Hindi and the spoken line kept; both Android 30 and 35 green.
+  Captions came out in Devanagari with the Japanese line above them; the same
+  entry point produced English for the first line ("November 11th, half of
+  10:18"). CI emulator images are now google_apis_playstore because the engine
+  needs Play services; the test skips itself when they are absent.
+- Next: the editor pass (tap seeks only, in-place editing, burn preset over the
+  video, add caption, undo across navigation, Studio from Home), then export
+  from the editor.
