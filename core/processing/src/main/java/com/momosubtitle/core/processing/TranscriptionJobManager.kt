@@ -287,9 +287,9 @@ class TranscriptionJobManager(
                 val failed = database.chunkDao().forRun(runId).count {
                     it.status == ChunkStatus.FAILED.name
                 }
-                val total = database.segmentDao().countForRun(runId)
+                val captionTotal = database.segmentDao().countForRun(runId)
                 val translated = database.segmentDao().translatedCount(runId)
-                val hasSegments = total > 0
+                val hasSegments = captionTotal > 0
                 val finalStatus = when {
                     failed == 0 && translationError == null -> RunStatus.DONE
                     hasSegments -> RunStatus.PARTIAL
@@ -297,8 +297,8 @@ class TranscriptionJobManager(
                 }
                 val stageText = when {
                     failed > 0 -> "$failed chunk(s) failed — resume to retry them"
-                    translationError != null -> "$translated of $total captions translated — $translationError"
-                    else -> "Complete — $total captions"
+                    translationError != null -> "$translated of $captionTotal captions translated — $translationError"
+                    else -> "Complete — $captionTotal captions"
                 }
                 setStatus(runId, finalStatus, stageText)
             } finally {
