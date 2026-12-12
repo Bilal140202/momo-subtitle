@@ -27,6 +27,23 @@ class BilingualTest {
     }
 
     @Test
+    fun theCoarserPassIsTheSkeletonSoNoCaptionHasOnlyOneLanguage() {
+        val english = listOf(
+            seg(0, 3000, "One"), seg(3000, 6000, "two"), seg(6000, 9000, "three"),
+            seg(9000, 12000, "four"), seg(12000, 15000, "five")
+        )
+        val original = listOf(seg(0, 8000, "前半"), seg(8000, 15000, "後半"))
+        val out = SegmentPairing.pair(english, original)
+        assertEquals(2, out.size)
+        assertEquals("前半", out[0].originalText)
+        assertEquals("One two three", out[0].text)
+        assertEquals("後半", out[1].originalText)
+        assertEquals("four five", out[1].text)
+        assertEquals(0L, out[0].startMs)
+        assertEquals(8000L, out[0].endMs)
+    }
+
+    @Test
     fun noEnglishKeepsTheOriginalWithAnEmptyEnglishLine() {
         val out = SegmentPairing.pair(emptyList(), listOf(seg(0, 1000, "  words  ")))
         assertEquals(1, out.size)

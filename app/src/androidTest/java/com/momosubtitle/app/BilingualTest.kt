@@ -97,7 +97,7 @@ class BilingualTest {
         val withBoth = segments.filter {
             it.englishText.isNotBlank() && !it.originalText.isNullOrBlank()
         }
-        assertTrue("most captions carry both lines (${withBoth.size} of ${segments.size})", withBoth.size * 2 >= segments.size)
+        assertTrue("every caption carries both lines (${withBoth.size} of ${segments.size})", withBoth.size == segments.size)
         assertTrue("the original line is Japanese", withBoth.any { hasJapanese(it.originalText!!) })
         assertTrue("the English line is English, not Japanese", withBoth.all { !hasJapanese(it.englishText) })
         assertTrue("the two lines are not the same text", withBoth.all { it.englishText != it.originalText })

@@ -151,24 +151,34 @@ object Bilingual {
 object SegmentPairing {
     fun pair(english: List<SubtitleSegment>, original: List<SubtitleSegment>): List<SubtitleSegment> {
         val cleanOriginal = original.filter { it.text.isNotBlank() }
+        val cleanEnglish = english.filter { it.text.isNotBlank() }
         if (cleanOriginal.isEmpty()) return english
-        if (english.isEmpty()) {
+        if (cleanEnglish.isEmpty()) {
             return cleanOriginal.map {
                 SubtitleSegment(it.startMs, it.endMs, "", it.text.trim(), it.sourceChunk)
             }
         }
-        val buckets = List(english.size) { mutableListOf<SubtitleSegment>() }
-        for (o in cleanOriginal) {
+        // The coarser pass is the skeleton: every one of its segments is then
+        // likely to receive a line from the finer pass, instead of the reverse
+        // leaving captions with only one language.
+        val originalIsSkeleton = cleanOriginal.size < cleanEnglish.size
+        val skeleton = if (originalIsSkeleton) cleanOriginal else cleanEnglish
+        val other = if (originalIsSkeleton) cleanEnglish else cleanOriginal
+
+        val buckets = List(skeleton.size) { mutableListOf<SubtitleSegment>() }
+        for (o in other) {
             val mid = (o.startMs + o.endMs) / 2
-            var idx = english.indexOfFirst { mid >= it.startMs && mid < it.endMs }
-            if (idx < 0) idx = english.indices.minByOrNull { distance(mid, english[it]) } ?: 0
+            var idx = skeleton.indexOfFirst { mid >= it.startMs && mid < it.endMs }
+            if (idx < 0) idx = skeleton.indices.minByOrNull { distance(mid, skeleton[it]) } ?: 0
             buckets[idx] += o
         }
-        return english.mapIndexed { i, e ->
-            e.copy(
-                originalText = buckets[i].sortedBy { it.startMs }
-                    .joinToString(" ") { it.text.trim() }.ifBlank { null }
-            )
+        return skeleton.mapIndexed { i, seg ->
+            val joined = buckets[i].sortedBy { it.startMs }.joinToString(" ") { it.text.trim() }
+            if (originalIsSkeleton) {
+                SubtitleSegment(seg.startMs, seg.endMs, joined, seg.text.trim(), seg.sourceChunk)
+            } else {
+                seg.copy(text = seg.text.trim(), originalText = joined.ifBlank { null })
+            }
         }
     }
 
