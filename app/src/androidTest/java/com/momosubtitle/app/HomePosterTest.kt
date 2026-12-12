@@ -3,7 +3,10 @@ package com.momosubtitle.app
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,7 +92,13 @@ class HomePosterTest {
 
         compose.setContent {
             MomoSubtitleTheme {
-                Surface(color = MaterialTheme.colorScheme.background) {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    // The app applies the window insets itself; a test that
+                    // composes HomeScreen alone has to do the same or the header
+                    // lands under the status bar on API 35.
+                    modifier = Modifier.fillMaxSize().systemBarsPadding()
+                ) {
                     HomeScreen(onStartProject = {}, onOpenRun = {})
                 }
             }
@@ -113,7 +122,13 @@ class HomePosterTest {
 
         compose.setContent {
             MomoSubtitleTheme {
-                Surface(color = MaterialTheme.colorScheme.background) {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    // The app applies the window insets itself; a test that
+                    // composes HomeScreen alone has to do the same or the header
+                    // lands under the status bar on API 35.
+                    modifier = Modifier.fillMaxSize().systemBarsPadding()
+                ) {
                     HomeScreen(onStartProject = {}, onOpenRun = {})
                 }
             }
