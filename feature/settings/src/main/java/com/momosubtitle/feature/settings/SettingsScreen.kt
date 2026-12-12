@@ -1,6 +1,7 @@
 package com.momosubtitle.feature.settings
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,9 +39,7 @@ import com.momosubtitle.core.common.SettingsRepository
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.speech.WhisperJni
-import com.momosubtitle.core.ui.MonoBody
-import com.momosubtitle.core.ui.MonoLabel
-import com.momosubtitle.core.ui.Radius
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import kotlinx.coroutines.launch
 
@@ -104,13 +103,17 @@ fun SettingsScreen() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.xl)
     ) {
-        Spacer(Modifier.height(Spacing.huge))
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(Spacing.xs))
+        Spacer(Modifier.height(Spacing.md))
+        Text(
+            "Settings",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(2.dp))
         Text(
             "Everything runs on this phone. No account, no upload.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+            color = Slate500
         )
 
         SettingsGroup("Performance") {
@@ -118,7 +121,7 @@ fun SettingsScreen() {
                 Text("CPU threads", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     "${s.transcribeThreads}",
-                    style = MonoBody,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -139,7 +142,7 @@ fun SettingsScreen() {
                 Text("Chunk length", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     "${s.chunkSeconds} s",
-                    style = MonoBody,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -149,7 +152,7 @@ fun SettingsScreen() {
                     FilterChip(
                         selected = s.chunkSeconds == secs,
                         onClick = { vm.setChunkSeconds(secs) },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text("$secs s") }
                     )
                 }
@@ -173,7 +176,7 @@ fun SettingsScreen() {
                     FilterChip(
                         selected = s.defaultLanguage == code,
                         onClick = { vm.setLanguage(code) },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text(label) }
                     )
                 }
@@ -189,7 +192,7 @@ fun SettingsScreen() {
                     FilterChip(
                         selected = s.defaultMode == id,
                         onClick = { vm.setMode(id) },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text(label) }
                     )
                 }
@@ -199,7 +202,7 @@ fun SettingsScreen() {
         SettingsGroup("Storage") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Models on this phone", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(TimeFormat.humanBytes(vm.modelBytes), style = MonoBody)
+                Text(TimeFormat.humanBytes(vm.modelBytes), style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(Spacing.sm))
             Text(
@@ -212,7 +215,7 @@ fun SettingsScreen() {
         SettingsGroup("About") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Momo Subtitle", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(version, style = MonoBody, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(version, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(Spacing.sm))
             Text(
@@ -238,16 +241,17 @@ fun SettingsScreen() {
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Spacer(Modifier.height(Spacing.xxl))
     Text(
-        title.uppercase(),
-        style = MonoLabel,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        title,
+        style = MaterialTheme.typography.labelMedium,
+        color = Slate500,
         modifier = Modifier.padding(start = Spacing.xs, bottom = Spacing.sm)
     )
     Surface(
-        shape = RoundedCornerShape(Radius.card),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.fillMaxWidth().padding(Spacing.lg)) { content() }
+        Column(Modifier.fillMaxWidth().padding(12.dp)) { content() }
     }
 }

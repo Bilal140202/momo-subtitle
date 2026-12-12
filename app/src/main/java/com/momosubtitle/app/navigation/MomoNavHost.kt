@@ -220,7 +220,7 @@ private fun BottomNavItem(
         if (isSelected) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = IndigoPrimary.copy(alpha = 0.14f),
+                color = IndigoPrimary.copy(alpha = 0.22f),
                 modifier = Modifier.padding(bottom = 2.dp)
             ) {
                 Icon(

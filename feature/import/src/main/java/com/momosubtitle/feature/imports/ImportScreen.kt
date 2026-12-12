@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,18 +52,18 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.storage.SafUtils
-import com.momosubtitle.core.ui.MomoBackHeader
-import com.momosubtitle.core.ui.MonoLabel
-import com.momosubtitle.core.ui.Radius
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.translation.TranslationMode
 import kotlinx.coroutines.Dispatchers
@@ -215,25 +217,40 @@ fun ImportScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.xl)
     ) {
-        MomoBackHeader(
-            title = "Import media",
-            onBack = onBack,
-            subtitle = "Pick a file, choose how it comes out"
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Column {
+                Text(
+                    "Import media",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Pick a file, choose how it comes out",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = Slate500
+                )
+            }
+        }
         Spacer(Modifier.height(Spacing.sm))
 
         if (mediaUri == null) {
             val dash = MaterialTheme.colorScheme.outline
             Surface(
                 onClick = { picker.launch(arrayOf("audio/*", "video/*")) },
-                shape = RoundedCornerShape(Radius.player),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
                         drawRoundRect(
                             color = dash,
-                            cornerRadius = CornerRadius(Radius.player.toPx()),
+                            cornerRadius = CornerRadius(16.dp.toPx()),
                             style = Stroke(
                                 width = 1.5.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))
@@ -274,7 +291,7 @@ fun ImportScreen(
             }
         } else {
             Surface(
-                shape = RoundedCornerShape(Radius.card),
+                shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -307,8 +324,8 @@ fun ImportScreen(
                         )
                         Text(
                             TimeFormat.humanBytes(mediaSize) + "  \u00b7  ready",
-                            style = MonoLabel,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            color = Slate500
                         )
                     }
                     TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/*")) }) {
@@ -328,7 +345,7 @@ fun ImportScreen(
                         selected = mode == tm.id,
                         enabled = tm.available,
                         onClick = { mode = tm.id },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text(if (tm.available) tm.label else tm.label + " \u00b7 later") }
                     )
                 }
@@ -345,7 +362,7 @@ fun ImportScreen(
                     FilterChip(
                         selected = language == code,
                         onClick = { language = code },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text(label) }
                     )
                 }
@@ -361,7 +378,7 @@ fun ImportScreen(
                     FilterChip(
                         selected = chunkSeconds == secs,
                         onClick = { chunkSeconds = secs },
-                        shape = RoundedCornerShape(Radius.chip),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text("$secs s") }
                     )
                 }
@@ -385,7 +402,7 @@ fun ImportScreen(
                         FilterChip(
                             selected = modelId == spec.id,
                             onClick = { modelId = spec.id },
-                            shape = RoundedCornerShape(Radius.chip),
+                            shape = MaterialTheme.shapes.small,
                             label = { Text(spec.displayName) }
                         )
                     }
@@ -396,7 +413,7 @@ fun ImportScreen(
         error?.let {
             Spacer(Modifier.height(Spacing.xl))
             Surface(
-                shape = RoundedCornerShape(Radius.card),
+                shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -418,7 +435,7 @@ fun ImportScreen(
                     autoStart = true
                     Graph.modelDownload.start(context, "base-q5_1")
                 },
-                shape = RoundedCornerShape(Radius.card),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.fillMaxWidth().height(56.dp)
             ) {
                 Text("Download the 57 MB model and start", style = MaterialTheme.typography.labelLarge)
@@ -435,7 +452,7 @@ fun ImportScreen(
         Button(
             enabled = mediaUri != null && installed.isNotEmpty() && !starting,
             onClick = { startRun() },
-            shape = RoundedCornerShape(Radius.card),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
             Text(
@@ -457,17 +474,18 @@ fun ImportScreen(
 private fun OptionGroup(label: String, content: @Composable () -> Unit) {
     Spacer(Modifier.height(Spacing.xxl))
     Text(
-        label.uppercase(),
-        style = MonoLabel,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = Slate500,
         modifier = Modifier.padding(start = Spacing.xs, bottom = Spacing.sm)
     )
     Surface(
-        shape = RoundedCornerShape(Radius.card),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(Spacing.lg)) { content() }
+        Column(Modifier.padding(12.dp)) { content() }
     }
 }
 
