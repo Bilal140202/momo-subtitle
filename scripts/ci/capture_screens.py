@@ -18,7 +18,7 @@ import time
 import xml.etree.ElementTree as ET
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "screenshots"
-TABS = ["Models", "Settings", "Home"]
+TABS = ["Settings", "Models", "Home"]  # Settings first: its icon only exists on Home
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 
 
