@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -149,13 +150,15 @@ private fun MomoBottomNavBar(
     onAdd: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().height(72.dp),
+        // The Scaffold takes no window insets (the nav host does), so the bar
+        // sits above the gesture area itself instead of being clipped by it.
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround
         ) {

@@ -295,7 +295,8 @@ private fun ModelCard(
                         )
                         Text(
                             "  ·  " + when {
-                                active -> if (installed) "ACTIVE" else "SELECTED"
+                                active && installed -> "ACTIVE"
+                                active -> "PREFERRED"
                                 downloading -> "DOWNLOADING"
                                 else -> spec.tier.uppercase()
                             },
