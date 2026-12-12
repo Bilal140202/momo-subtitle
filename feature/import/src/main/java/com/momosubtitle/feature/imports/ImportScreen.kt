@@ -122,6 +122,7 @@ fun ImportScreen(
 
     fun startRun() {
         val uri = mediaUri ?: return
+        askForNotifications()
         starting = true
         error = null
         scope.launch {
@@ -198,16 +199,21 @@ fun ImportScreen(
     }
 
     // Notification permission (API 33+): the run shows progress in the
-    // notification bar while backgrounded; the FGS runs either way.
+    // notification bar while backgrounded; the FGS runs either way. Asked when a
+    // run actually starts, not when the screen opens — a permission dialog over
+    // a screen nobody has touched yet is both rude and a reason to say no. It
+    // also used to pop on API 33+ before the screen had drawn, which paused the
+    // activity and left the screen blank until the dialog was answered.
     val notifPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-    LaunchedEffect(Unit) {
+
+    fun askForNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
     }
 
