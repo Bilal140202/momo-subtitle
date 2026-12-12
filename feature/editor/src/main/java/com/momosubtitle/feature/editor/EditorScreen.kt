@@ -3,6 +3,7 @@ package com.momosubtitle.feature.editor
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -63,12 +65,11 @@ import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.database.SegmentEntity
 import com.momosubtitle.core.ui.CaptionAmber
+import com.momosubtitle.core.ui.IndigoPrimary
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.EmptyStateView
-import com.momosubtitle.core.ui.MomoBackHeader
-import com.momosubtitle.core.ui.MonoLabel
 import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.Motion
-import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -145,15 +146,27 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        MomoBackHeader(
-            title = "Subtitle Studio",
-            onBack = onBack,
-            subtitle = if (segments.size == 1) {
-                "1 caption · tap it to fix it"
-            } else {
-                "${segments.size} captions · tap one to fix it"
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-        )
+            Column {
+                Text(
+                    "Subtitle Studio",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (segments.size == 1) "1 caption, tap it to fix it"
+                    else "${segments.size} captions, tap one to fix it",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = Slate500
+                )
+            }
+        }
 
         if (project != null) {
             // ---- Player, with the caption drawn the way the export draws it ----
@@ -161,7 +174,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.xl)
-                    .clip(RoundedCornerShape(Radius.player))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black)
                     .aspectRatio(16f / 9f)
             ) {
@@ -193,7 +206,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             modifier = Modifier
                                 .background(
                                     Color.Black.copy(alpha = 0.55f),
-                                    RoundedCornerShape(Radius.chip)
+                                    RoundedCornerShape(10.dp)
                                 )
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             color = Color.White,
@@ -285,14 +298,19 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     targetValue = if (isActive) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                        MaterialTheme.colorScheme.surface
                     },
                     animationSpec = tween(Motion.normal),
                     label = "cue-background"
                 )
                 Surface(
-                    shape = RoundedCornerShape(Radius.card),
+                    shape = RoundedCornerShape(16.dp),
                     color = background,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isActive) IndigoPrimary.copy(alpha = 0.5f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("cue-row")
@@ -307,7 +325,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         Column(Modifier.width(64.dp)) {
                             Text(
                                 TimeFormat.clock(segment.startMs),
-                                style = MonoLabel,
+                                style = MonoSmall,
                                 color = if (isActive) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
@@ -316,7 +334,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             )
                             Text(
                                 TimeFormat.clock(segment.endMs),
-                                style = MonoLabel,
+                                style = MonoSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                         }
