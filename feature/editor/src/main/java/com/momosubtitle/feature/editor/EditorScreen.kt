@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -367,6 +368,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     editing?.let { segment ->
         AlertDialog(
             onDismissRequest = { editing = null },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Column {
                     Text("Edit caption", style = MaterialTheme.typography.titleLarge)
@@ -385,7 +387,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         onValueChange = { draft = it },
                         label = { Text("Caption text") },
                         minLines = 2,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        // The dialog sits on Slate700 and the scheme's outline is
+                        // Slate700 too, so the field had no visible edge at all.
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            focusedBorderColor = MaterialTheme.colorScheme.primary
+                        )
                     )
                     Spacer(Modifier.height(Spacing.md))
                     Text(
