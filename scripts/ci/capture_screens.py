@@ -91,6 +91,13 @@ def capture_launcher():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    # The runner's emulator boots at 320x640, which is too small to be a store
+    # screenshot. Give it a phone-sized screen first; everything below is laid
+    # out from wm size, so it follows.
+    adb("shell", "wm", "size", "1080x1920")
+    adb("shell", "wm", "density", "420")
+    time.sleep(4)
+    os.makedirs(OUT, exist_ok=True)
     time.sleep(2)
     screencap("01-home.png")
 
