@@ -24,6 +24,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.mlkit.translate)
+    implementation("com.google.android.gms:play-services-base:18.5.0")
     implementation(libs.onnxruntime.android)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)

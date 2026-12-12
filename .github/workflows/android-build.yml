@@ -103,7 +103,16 @@ jobs:
       # supports in practice and what the previous releases were checked on,
       # 35 is the targetSdk, where edge-to-edge and the themed-icon rules apply.
       matrix:
-        api-level: [30, 35]
+        include:
+          # One leg without Play services, one with it: the app picks ML Kit when
+          # Play services is there and OPUS-MT when it is not, and each leg
+          # proves the engine that phone would actually use.
+          - api-level: 30
+            target: default
+            engine: opus-mt
+          - api-level: 35
+            target: google_apis_playstore
+            engine: mlkit
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -124,8 +133,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          # No Play services on purpose: the translation stage must not need it.
-          target: default
+          target: ${{ matrix.target }}
           arch: x86_64
           disable-animations: true
           # The runner executes each line of this script as its own sh -c command,
@@ -155,7 +163,7 @@ jobs:
             adb shell am instrument -w -r -e notClass com.momosubtitle.app.TranslationTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
             adb shell am force-stop com.momosubtitle.app
-            adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee translation-instrument.log
+            adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee translation-instrument.log
             mkdir -p artifacts/burnin
             for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png home-thumb.png home-fallback.png translation.srt translation-segments.txt translation-english-sample.txt; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
             ls -l artifacts/burnin

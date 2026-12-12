@@ -30,9 +30,9 @@ import java.io.File
  * language set to Hindi and the spoken line kept, then checks what came out:
  * Hindi captions, the Japanese line beside them, and a readable SRT.
  *
- * The engine is Google's on-device translator, which needs Google Play
- * services; on a phone without it the test reports itself as skipped rather
- * than pretending the feature works.
+ * The engine is picked from the device: Google's on-device translator where
+ * Play services is present, OPUS-MT on ONNX Runtime where it is not. CI runs one
+ * leg of each and asserts that the leg got the engine it should have.
  */
 @RunWith(AndroidJUnit4::class)
 class TranslationTest {
@@ -54,6 +54,14 @@ class TranslationTest {
 
     @Test
     fun spokenJapaneseBecomesHindiCaptionsWithTheJapaneseLineKept() {
+        // The engine is chosen from the device, not from the test: on a phone
+        // with Play services that is ML Kit, without it that is OPUS-MT. CI runs
+        // one leg of each and tells the test which one to expect.
+        val expected = InstrumentationRegistry.getArguments().getString("engine")
+        val actual = Translation.engineName(target)
+        if (expected != null) {
+            assertEquals("this leg should run the $expected engine", expected, actual)
+        }
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         val clip = File(target.filesDir, "japanese-speech.mp4")
         instrumentation.context.assets.open("japanese-speech.mp4").use { s ->
@@ -94,7 +102,7 @@ class TranslationTest {
         val segments = runBlocking { Graph.database.segmentDao().forRun(runId) }
         assertTrue("Whisper produced captions", segments.size >= 2)
         File(outDir, "translation-segments.txt").writeText(
-            segments.joinToString("\n") {
+            "engine: $actual\n" + segments.joinToString("\n") {
                 "${it.startMs}-${it.endMs} | CAPTION: ${it.englishText} | SPOKEN: ${it.originalText}"
             }
         )

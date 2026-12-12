@@ -148,5 +148,27 @@ class TranslationUnavailableException(message: String, cause: Throwable? = null)
  * an engine; they ask for one here.
  */
 object Translation {
-    fun engine(context: Context): Translator = MarianOnnxTranslator(context.applicationContext)
+
+    /**
+     * One engine, chosen once: ML Kit where Google Play services is present
+     * (small downloads, better quality), OPUS-MT where it is not (self-contained,
+     * fetched from our own release). Both implement the same contract, so the
+     * pipeline, the editor and the exporter never learn which one ran.
+     */
+    fun engine(context: Context): Translator =
+        if (PlayServices.isAvailable(context)) MlKitTranslator(context.applicationContext)
+        else MarianOnnxTranslator(context.applicationContext)
+
+    /** For tests and diagnostics only. */
+    fun engineName(context: Context): String =
+        if (PlayServices.isAvailable(context)) "mlkit" else "opus-mt"
+
+    /**
+     * The caption languages this phone can produce. ML Kit covers about sixty;
+     * the OPUS-MT fallback only ships the pairs published on our release, so the
+     * picker offers what will actually work rather than failing later.
+     */
+    fun supportedTargets(context: Context): List<CaptionLanguage> =
+        if (PlayServices.isAvailable(context)) CaptionLanguages.targets
+        else TranslationModels.captionLanguages()
 }

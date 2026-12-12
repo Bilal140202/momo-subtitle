@@ -67,7 +67,7 @@ import com.momosubtitle.core.storage.SafUtils
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.translation.CaptionLanguages
-import com.momosubtitle.core.translation.TranslationModels
+import com.momosubtitle.core.translation.Translation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -345,7 +345,7 @@ fun ImportScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                TranslationModels.captionLanguages().forEach { lang ->
+                Translation.supportedTargets(context).forEach { lang ->
                     FilterChip(
                         selected = target == lang.code,
                         onClick = { target = lang.code },
