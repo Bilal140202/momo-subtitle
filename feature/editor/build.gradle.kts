@@ -31,6 +31,7 @@ kotlin {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))
+    implementation(project(":core:render"))
     implementation(project(":core:subtitles"))
     implementation(project(":core:ui"))
 

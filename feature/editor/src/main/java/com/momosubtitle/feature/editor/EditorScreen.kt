@@ -145,7 +145,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     fun commitSession() {
         val before = sessionBefore ?: return
         if (draft == before.englishText) return
-        EditHistory.pushText(runId, before.id, before.englishText, draft)
+        EditHistory.pushText(runId, before.id, before.englishText)
         undoDepth = EditHistory.depth(runId)
     }
 

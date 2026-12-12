@@ -3,8 +3,6 @@ package com.momosubtitle.app
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.common.job.RunStatus
@@ -19,7 +17,6 @@ import com.momosubtitle.core.translation.Translation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -57,12 +54,6 @@ class TranslationTest {
 
     @Test
     fun spokenJapaneseBecomesHindiCaptionsWithTheJapaneseLineKept() {
-        val play = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(target)
-        assumeTrue(
-            "on-device translation needs Google Play services (status $play)",
-            play == ConnectionResult.SUCCESS
-        )
-
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         val clip = File(target.filesDir, "japanese-speech.mp4")
         instrumentation.context.assets.open("japanese-speech.mp4").use { s ->

@@ -142,7 +142,6 @@ dependencies {
     androidTestImplementation(project(":feature:export"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(project(":core:translation"))
-    androidTestImplementation("com.google.android.gms:play-services-base:18.5.0")
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
 }

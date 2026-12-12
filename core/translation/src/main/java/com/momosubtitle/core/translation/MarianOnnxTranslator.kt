@@ -1,0 +1,200 @@
+package com.momosubtitle.core.translation
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.LongBuffer
+
+/**
+ * OPUS-MT (Marian) on ONNX Runtime, int8. One code path for every language
+ * pair: the only thing that changes between pairs is which three files are
+ * loaded, and every pair goes through the same encoder, first decoder step and
+ * cached decoder steps.
+ *
+ * Decoding is greedy. Beam search reads better on a few sentences and costs
+ * about four times the compute on a phone, which is the wrong trade for
+ * subtitles: a whole interview is hundreds of lines.
+ */
+class MarianOnnxTranslator(private val context: Context) : Translator {
+
+    private val store = TranslationModelStore(context)
+    private val loaded = HashMap<String, Loaded>()
+    private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
+
+    private class Loaded(
+        val direction: TranslationDirection,
+        val encoder: OrtSession,
+        val decoder: OrtSession,
+        val decoderWithPast: OrtSession,
+        val tokenizer: UnigramTokenizer,
+        val hiddenSize: Long,
+        val startToken: Long,
+        val eosToken: Int,
+        val pastInputs: List<String>,
+        val pastOutputs: List<String>,
+        val firstOutputs: List<String>
+    )
+
+    override suspend fun prepare(source: String, target: String) {
+        for (hop in TranslationModels.route(source, target)) load(hop)
+    }
+
+    override suspend fun translate(text: String, source: String, target: String): String {
+        if (text.isBlank()) return ""
+        var current = text
+        for (hop in TranslationModels.route(source, target)) {
+            current = run(hop, current)
+        }
+        return current
+    }
+
+    private suspend fun load(direction: TranslationDirection): Loaded = withContext(Dispatchers.IO) {
+        loaded[direction.id]?.let { return@withContext it }
+        store.ensure(direction)
+        val dir = store.dirFor(direction)
+        val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }
+        val encoder = env.createSession(File(dir, direction.encoder.name).absolutePath, options)
+        val decoder = env.createSession(File(dir, direction.decoder.name).absolutePath, options)
+        val decoderWithPast = env.createSession(File(dir, direction.decoderWithPast.name).absolutePath, options)
+        val tokenizer = UnigramTokenizer(File(dir, direction.vocab.name))
+
+        // The graphs are fixed: one encoder output, and the decoder's cache
+        // tensors come in pairs per layer. Reading the names once means a
+        // different pair cannot silently use the wrong ones.
+        val hiddenSize = 512L
+        val pastInputs = decoderWithPast.inputNames
+            .filter { it.startsWith("past_key_values") }
+            .sorted()
+        val pastOutputs = decoderWithPast.outputNames
+            .filter { it.startsWith("present") }
+            .sorted()
+        val firstOutputs = decoder.outputNames.filter { it.startsWith("present") }.sorted()
+
+        Loaded(
+            direction = direction,
+            encoder = encoder,
+            decoder = decoder,
+            decoderWithPast = decoderWithPast,
+            tokenizer = tokenizer,
+            hiddenSize = hiddenSize,
+            startToken = 60715L,
+            eosToken = 0,
+            pastInputs = pastInputs,
+            pastOutputs = pastOutputs,
+            firstOutputs = firstOutputs
+        ).also { loaded[direction.id] = it }
+    }
+
+    private suspend fun run(direction: TranslationDirection, text: String): String =
+        withContext(Dispatchers.Default) {
+            val d = load(direction)
+            val ids = d.tokenizer.encode(text, eosId = d.eosToken)
+            if (ids.size <= 1) return@withContext ""
+            val seq = ids.size.toLong()
+            val encoderInputs = mapOf(
+                "input_ids" to longTensor(ids, longArrayOf(1, seq)),
+                "attention_mask" to longTensor(LongArray(ids.size) { 1L }, longArrayOf(1, seq))
+            )
+            val hidden: FloatArray
+            d.encoder.run(encoderInputs).use { result ->
+                hidden = readFloats(result.get("last_hidden_state").get() as OnnxTensor)
+            }
+            encoderInputs.values.forEach { it.close() }
+
+            val hiddenTensor = floatTensor(hidden, longArrayOf(1, seq, d.hiddenSize))
+            val mask = longTensor(LongArray(ids.size) { 1L }, longArrayOf(1, seq))
+
+            val cache = HashMap<String, FloatArray>()
+            var decoderSeq = 0L
+            var lastToken = d.startToken
+            val out = ArrayList<Int>()
+            var first = true
+            try {
+                for (step in 0 until MAX_TOKENS) {
+                    val inputs = HashMap<String, OnnxTensor>()
+                    inputs["encoder_attention_mask"] = mask
+                    inputs["input_ids"] = longTensor(longArrayOf(lastToken), longArrayOf(1, 1))
+                    if (first) {
+                        inputs["encoder_hidden_states"] = hiddenTensor
+                    } else {
+                        for (name in d.pastInputs) {
+                            val key = name.removePrefix("past_key_values.")
+                            val values = cache[key] ?: FloatArray(0)
+                            val isDecoder = name.contains(".decoder.")
+                            val length = if (isDecoder) decoderSeq else seq
+                            inputs[name] = floatTensor(values, longArrayOf(1, HEADS, length, HEAD_DIM))
+                        }
+                    }
+                    val session = if (first) d.decoder else d.decoderWithPast
+                    var next = -1
+                    session.run(inputs).use { result ->
+                        val logits = result.get("logits").get() as OnnxTensor
+                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt())
+                        val names = if (first) d.firstOutputs else d.pastOutputs
+                        for (name in names) {
+                            val tensor = result.get(name).get() as OnnxTensor
+                            cache[name.removePrefix("present.")] = readFloats(tensor)
+                        }
+                    }
+                    inputs.values.forEach { it.close() }
+                    if (next == d.eosToken || next == PAD_TOKEN) break
+                    out.add(next)
+                    lastToken = next.toLong()
+                    decoderSeq += 1
+                    first = false
+                }
+            } finally {
+                mask.close()
+                hiddenTensor.close()
+            }
+            d.tokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+        }
+
+    private fun argmaxLastRow(logits: FloatArray, vocab: Int): Int {
+        val offset = logits.size - vocab
+        var best = 0
+        var bestScore = Float.NEGATIVE_INFINITY
+        for (i in 0 until vocab) {
+            val v = logits[offset + i]
+            if (v > bestScore) {
+                bestScore = v
+                best = i
+            }
+        }
+        return best
+    }
+
+    private fun readFloats(tensor: OnnxTensor): FloatArray {
+        val buffer: FloatBuffer = tensor.floatBuffer
+        val copy = FloatArray(buffer.remaining())
+        buffer.get(copy)
+        return copy
+    }
+
+    private fun longTensor(values: LongArray, shape: LongArray): OnnxTensor =
+        OnnxTensor.createTensor(env, LongBuffer.wrap(values), shape)
+
+    private fun floatTensor(values: FloatArray, shape: LongArray): OnnxTensor =
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(values), shape)
+
+    override fun close() {
+        loaded.values.forEach {
+            runCatching { it.encoder.close() }
+            runCatching { it.decoder.close() }
+            runCatching { it.decoderWithPast.close() }
+        }
+        loaded.clear()
+    }
+
+    private companion object {
+        const val MAX_TOKENS = 96
+        const val PAD_TOKEN = 60715
+        const val HEADS = 8L
+        const val HEAD_DIM = 64L
+    }
+}

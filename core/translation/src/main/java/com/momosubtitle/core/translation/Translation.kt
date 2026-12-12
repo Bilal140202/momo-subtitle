@@ -148,5 +148,5 @@ class TranslationUnavailableException(message: String, cause: Throwable? = null)
  * an engine; they ask for one here.
  */
 object Translation {
-    fun engine(context: Context): Translator = MlKitTranslator(context.applicationContext)
+    fun engine(context: Context): Translator = MarianOnnxTranslator(context.applicationContext)
 }
