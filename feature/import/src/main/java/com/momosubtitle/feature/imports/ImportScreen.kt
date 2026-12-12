@@ -66,20 +66,11 @@ import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.storage.SafUtils
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
-import com.momosubtitle.core.translation.TranslationMode
+import com.momosubtitle.core.translation.CaptionLanguages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val LANGUAGES = listOf(
-    "auto" to "Auto detect",
-    "ko" to "Korean",
-    "zh" to "Mandarin",
-    "th" to "Thai",
-    "ja" to "Japanese",
-    "en" to "English"
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,7 +86,7 @@ fun ImportScreen(
     var mediaUri by remember { mutableStateOf<Uri?>(null) }
     var mediaName by remember { mutableStateOf<String?>(null) }
     var mediaSize by remember { mutableStateOf(-1L) }
-    var mode by remember { mutableStateOf("translate") }
+    var target by remember { mutableStateOf("en") }
     var language by remember { mutableStateOf("auto") }
     var withOriginal by remember { mutableStateOf(false) }
     var chunkSeconds by remember { mutableStateOf(30) }
@@ -110,7 +101,10 @@ fun ImportScreen(
     val modelRepo = remember { ModelRepository(context, Graph.settings) }
     var installed by remember { mutableStateOf(modelRepo.installedModels()) }
 
-    LaunchedEffect(Unit) { mode = settings?.defaultMode ?: "translate" }
+    // The old setting stored a mode, not a language: "translate" meant English.
+    LaunchedEffect(Unit) {
+        target = if (settings?.defaultMode == "transcribe") CaptionLanguages.NONE else "en"
+    }
 
     // The model download runs in a foreground service, so the file can appear
     // while this screen is open. Re-read the disk instead of trusting one snapshot.
@@ -153,10 +147,11 @@ fun ImportScreen(
                         mediaUri = uri.toString(),
                         displayName = mediaName ?: "media",
                         modelId = modelId,
-                        mode = mode,
+                        mode = if (CaptionLanguages.needsTranslation(target)) "translate" else "transcribe",
                         language = language,
                         chunkSeconds = chunkSeconds,
-                        withOriginal = withOriginal && mode == "translate"
+                        targetLanguage = target,
+                        withOriginal = withOriginal && CaptionLanguages.needsTranslation(target)
                     )
                 )
                 // Hand the run to the foreground service so it keeps
@@ -180,7 +175,7 @@ fun ImportScreen(
         val displayName = SafUtils.queryMeta(context, source)?.first
             ?: source.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "shared media"
-        val target = withContext(Dispatchers.IO) {
+        val copied = withContext(Dispatchers.IO) {
             val file = Graph.paths.importedMedia(displayName)
             runCatching {
                 context.contentResolver.openInputStream(source)?.use { input ->
@@ -194,10 +189,10 @@ fun ImportScreen(
                 }
             )
         }
-        if (target != null) {
-            mediaUri = Uri.fromFile(target)
+        if (copied != null) {
+            mediaUri = Uri.fromFile(copied)
             mediaName = displayName
-            mediaSize = target.length()
+            mediaSize = copied.length()
             autoStart = true
         }
         preparing = false
@@ -344,22 +339,28 @@ fun ImportScreen(
             }
         }
 
-        OptionGroup("Output mode") {
+        OptionGroup("Caption language") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                TranslationMode.entries.forEach { tm ->
+                CaptionLanguages.targets.forEach { lang ->
                     FilterChip(
-                        selected = mode == tm.id,
-                        enabled = tm.available,
-                        onClick = { mode = tm.id },
+                        selected = target == lang.code,
+                        onClick = { target = lang.code },
                         shape = MaterialTheme.shapes.small,
-                        label = { Text(if (tm.available) tm.label else tm.label + " \u00b7 later") }
+                        label = { Text(lang.label) }
                     )
                 }
             }
-            GroupNote(TranslationMode.byId(mode).note)
+            GroupNote(
+                if (CaptionLanguages.needsTranslation(target)) {
+                    "Every caption is written in this language. The first use of a language downloads " +
+                        "its on-device model, about 30 MB."
+                } else {
+                    "Captions stay in the language being spoken. Nothing is translated."
+                }
+            )
         }
 
         OptionGroup("Spoken language") {
@@ -367,12 +368,12 @@ fun ImportScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                LANGUAGES.forEach { (code, label) ->
+                CaptionLanguages.spoken.forEach { lang ->
                     FilterChip(
-                        selected = language == code,
-                        onClick = { language = code },
+                        selected = language == lang.code,
+                        onClick = { language = lang.code },
                         shape = MaterialTheme.shapes.small,
-                        label = { Text(label) }
+                        label = { Text(lang.label) }
                     )
                 }
             }
@@ -381,8 +382,8 @@ fun ImportScreen(
             )
         }
 
-        if (mode == "translate") {
-            OptionGroup("Original-language line") {
+        if (CaptionLanguages.needsTranslation(target)) {
+            OptionGroup("Spoken line above the caption") {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -390,12 +391,13 @@ fun ImportScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Also keep what was said",
+                            "Also show what was said",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            "Exports and burned-in captions show the original line above the English.",
+                            "Every caption carries the spoken line above the translation, on screen, " +
+                                "in exports and in the burned-in video.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -406,7 +408,7 @@ fun ImportScreen(
                         onCheckedChange = { withOriginal = it }
                     )
                 }
-                GroupNote("Takes about twice as long: Whisper listens to every chunk a second time. Off by default.")
+                GroupNote("No extra processing: the transcript is made anyway. Off by default.")
             }
         }
 

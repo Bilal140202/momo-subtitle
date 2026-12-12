@@ -5,17 +5,19 @@ data class ImportRequest(
     val mediaUri: String,
     val displayName: String,
     val modelId: String,
-    /** "translate" = Whisper speech → English; "transcribe" = original language. */
+    /** "translate" = transcribe then translate to [targetLanguage]; "transcribe" = spoken language only. */
     val mode: String,
     /** ISO code ("ko", "zh", "th", "ja", "en") or "auto". */
     val language: String,
     val chunkSeconds: Int,
-    /** Also run the original-language pass, so lines can be exported bilingual. Costs a second pass. */
+    /** Language the captions are written in: "en", "hi", ... or "none" to keep the spoken one. */
+    val targetLanguage: String = "en",
+    /** Also show the spoken line above the caption. Free: the transcript is the first pass. */
     val withOriginal: Boolean = false
 )
 
 enum class RunStatus {
-    QUEUED, EXTRACTING, TRANSCRIBING, BUILDING,
+    QUEUED, EXTRACTING, TRANSCRIBING, TRANSLATING, BUILDING,
     DONE, PARTIAL, FAILED, CANCELLED, PAUSED;
 
     companion object {

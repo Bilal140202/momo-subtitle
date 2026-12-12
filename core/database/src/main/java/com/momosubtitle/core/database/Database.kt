@@ -43,8 +43,10 @@ data class TranscriptionRunEntity(
     val errorMessage: String?,
     val createdAt: Long,
     val updatedAt: Long,
-    /** True when a second, original-language pass ran beside the English one. */
-    @ColumnInfo(defaultValue = "0") val withOriginal: Boolean = false
+    /** True when the spoken line is shown above the caption line. */
+    @ColumnInfo(defaultValue = "0") val withOriginal: Boolean = false,
+    /** The language the captions are written in; "none" keeps the spoken language. */
+    @ColumnInfo(defaultValue = "en") val targetLanguage: String = "en"
 )
 
 @Entity(tableName = "chunks", indices = [Index("runId")])
@@ -154,6 +156,10 @@ interface SegmentDao {
 
     @Query("SELECT COUNT(*) FROM segments WHERE runId = :runId")
     suspend fun countForRun(runId: String): Int
+
+    /** Captions that already carry a translated line. */
+    @Query("SELECT COUNT(*) FROM segments WHERE runId = :runId AND englishText != ''")
+    suspend fun translatedCount(runId: String): Int
 }
 
 @Database(
@@ -163,7 +169,7 @@ interface SegmentDao {
         ChunkEntity::class,
         SegmentEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -180,9 +186,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the caption language; older runs were all translated to English. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE runs ADD COLUMN targetLanguage TEXT NOT NULL DEFAULT 'en'")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "momo-subtitle.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
     }

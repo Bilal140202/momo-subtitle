@@ -18,8 +18,8 @@ import com.momosubtitle.core.models.ModelCatalog
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.speech.WhisperEngine
 import com.momosubtitle.core.storage.MomoPaths
-import com.momosubtitle.core.subtitles.SegmentPairing
-import com.momosubtitle.core.subtitles.SubtitleSegment
+import com.momosubtitle.core.translation.CaptionLanguages
+import com.momosubtitle.core.translation.Translation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +85,8 @@ class TranscriptionJobManager(
                 errorMessage = null,
                 createdAt = now,
                 updatedAt = now,
-                withOriginal = request.withOriginal && request.mode == "translate"
+                withOriginal = request.withOriginal,
+                targetLanguage = request.targetLanguage
             )
         )
         start(runId)
@@ -197,7 +198,11 @@ class TranscriptionJobManager(
                 engine.open(modelFile.absolutePath)
                 val config = settings.current()
                 val threads = config.transcribeThreads
-                val translate = run.mode == "translate"
+                // Whisper only ever translates into English, so it is used as a
+                // transcriber here and the caption language is produced by the
+                // translation stage below. That is what makes the caption
+                // language a choice instead of a side effect.
+                val translate = false
 
                 // ---- Stage 4: chunked inference with per-chunk checkpoints ----
                 val chunks = database.chunkDao().forRun(runId)
@@ -223,43 +228,27 @@ class TranscriptionJobManager(
                             translate,
                             run.language
                         )
-                        val segments = if (translate && run.withOriginal) {
-                            // Second pass over the same audio, in the spoken language, so the
-                            // original line is real and not a copy of the English one.
-                            val originalPass = engine.transcribe(
-                                chunkWav.absolutePath, threads, false, run.language
-                            )
-                            SegmentPairing.pair(
-                                result.segments.map {
-                                    SubtitleSegment(it.startMs, it.endMs, it.text.trim())
-                                },
-                                originalPass.segments.map {
-                                    SubtitleSegment(it.startMs, it.endMs, it.text.trim())
-                                }
-                            ).mapIndexed { i, s ->
-                                SegmentEntity(
-                                    runId = runId,
-                                    seq = chunk.index * 1_000_000 + i,
-                                    startMs = chunk.startMs + s.startMs,
-                                    endMs = chunk.startMs + s.endMs,
-                                    englishText = s.text,
-                                    originalText = s.originalText,
-                                    sourceChunk = chunk.index
-                                )
-                            }
-                        } else result.segments.mapIndexed { i, s ->
+                        // The spoken line is what Whisper gives us. The caption
+                        // line is filled in by the translation stage, so a run
+                        // interrupted before it still shows readable captions.
+                        val segments = result.segments.mapIndexed { i, s ->
                             SegmentEntity(
                                 runId = runId,
                                 seq = chunk.index * 1_000_000 + i,
                                 startMs = chunk.startMs + s.startMs,
                                 endMs = chunk.startMs + s.endMs,
-                                englishText = if (translate) s.text.trim() else "",
+                                englishText = "",
                                 originalText = s.text.trim(),
                                 sourceChunk = chunk.index
                             )
                         }
                         if (segments.isNotEmpty()) {
                             database.segmentDao().insertAll(segments)
+                        }
+                        if (run.detectedLanguage.isNullOrBlank() && result.language.isNotBlank() &&
+                            result.language != "unknown"
+                        ) {
+                            database.runDao().update(run.copy(detectedLanguage = result.language))
                         }
                         database.chunkDao().updateStatus(
                             runId, chunk.index, ChunkStatus.DONE.name, null, segments.size
@@ -281,22 +270,35 @@ class TranscriptionJobManager(
                     }
                 }
 
-                // ---- Stage 5: rebuild + final status ----
+                // ---- Stage 5: rebuild ----
                 setStatus(runId, RunStatus.BUILDING, "Rebuilding subtitle order")
                 renumberSegments(runId)
+
+                // ---- Stage 6: caption language ----
+                val translationError = try {
+                    translateCaptions(runId)
+                    null
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    t.message ?: "Translation stopped"
+                }
+
                 val failed = database.chunkDao().forRun(runId).count {
                     it.status == ChunkStatus.FAILED.name
                 }
-                val hasSegments = database.segmentDao().countForRun(runId) > 0
+                val total = database.segmentDao().countForRun(runId)
+                val translated = database.segmentDao().translatedCount(runId)
+                val hasSegments = total > 0
                 val finalStatus = when {
-                    failed == 0 -> RunStatus.DONE
+                    failed == 0 && translationError == null -> RunStatus.DONE
                     hasSegments -> RunStatus.PARTIAL
                     else -> RunStatus.FAILED
                 }
-                val stageText = if (failed == 0) {
-                    "Complete — ${database.segmentDao().countForRun(runId)} captions"
-                } else {
-                    "$failed chunk(s) failed — resume to retry them"
+                val stageText = when {
+                    failed > 0 -> "$failed chunk(s) failed — resume to retry them"
+                    translationError != null -> "$translated of $total captions translated — $translationError"
+                    else -> "Complete — $total captions"
                 }
                 setStatus(runId, finalStatus, stageText)
             } finally {
@@ -314,6 +316,61 @@ class TranscriptionJobManager(
             setStatus(runId, RunStatus.FAILED, t.message ?: "Unexpected pipeline error")
         } finally {
             jobs.remove(runId)
+        }
+    }
+
+    /**
+     * Fills the caption line for every segment that does not have one yet, in
+     * the language the run asked for. Safe to re-run: finished lines are kept.
+     */
+    private suspend fun translateCaptions(runId: String) {
+        val run = database.runDao().get(runId) ?: return
+        val target = run.targetLanguage
+        if (!CaptionLanguages.needsTranslation(target)) return
+        val source = if (run.language.isNotBlank() && run.language != CaptionLanguages.AUTO) {
+            run.language
+        } else {
+            run.detectedLanguage ?: CaptionLanguages.AUTO
+        }
+        if (source == target) return
+        if (source == CaptionLanguages.AUTO) {
+            throw IllegalStateException(
+                "The spoken language was not detected, so there is nothing to translate from"
+            )
+        }
+        val pending = database.segmentDao().forRun(runId).filter {
+            it.englishText.isBlank() && !it.originalText.isNullOrBlank()
+        }
+        if (pending.isEmpty()) return
+
+        setStatus(
+            runId,
+            RunStatus.TRANSLATING,
+            "Translating to ${CaptionLanguages.label(target)}"
+        )
+        val translator = Translation.engine(appContext)
+        try {
+            translator.prepare(source, target)
+            var done = 0
+            for (segment in pending) {
+                currentCoroutineContext().ensureActive()
+                val translated = translator.translate(
+                    segment.originalText.orEmpty(),
+                    source,
+                    target
+                )
+                database.segmentDao().updateEnglish(segment.id, translated)
+                done++
+                if (done % 5 == 0) {
+                    setStatus(
+                        runId,
+                        RunStatus.TRANSLATING,
+                        "Translating — $done of ${pending.size}"
+                    )
+                }
+            }
+        } finally {
+            translator.close()
         }
     }
 

@@ -114,6 +114,7 @@ dependencies {
     implementation(project(":core:render"))
     implementation(project(":core:storage"))
     implementation(project(":core:subtitles"))
+    implementation(project(":core:translation"))
     implementation(project(":core:ui"))
     implementation(project(":feature:editor"))
     implementation(project(":feature:export"))
@@ -140,6 +141,8 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(project(":feature:export"))
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(project(":core:translation"))
+    androidTestImplementation("com.google.android.gms:play-services-base:18.5.0")
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
 }
