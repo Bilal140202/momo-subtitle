@@ -151,11 +151,14 @@ jobs:
             adb shell settings put secure ui_night_mode 2
             adb install -r apk/app-debug.apk
             adb install -r apk/app-debug-androidTest.apk
-            adb shell am instrument -w -r com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            adb shell am instrument -w -r -e notClass com.momosubtitle.app.BilingualTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
+            adb shell am force-stop com.momosubtitle.app
+            adb shell am instrument -w -r -e class com.momosubtitle.app.BilingualTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee bilingual-instrument.log
             mkdir -p artifacts/burnin
             for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png home-thumb.png home-fallback.png bilingual.srt bilingual-segments.txt bilingual-frame.png bilingual-burned.mp4; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
             ls -l artifacts/burnin
-            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the instrumented tests did not pass"; adb logcat -d | tail -200; exit 1)
+            grep -qE "OK \(1 test\)" bilingual-instrument.log || (echo "::error::the bilingual test did not pass"; adb logcat -d | tail -200; exit 1)
 
       - name: Upload what the emulator produced
         if: always()
@@ -166,6 +169,7 @@ jobs:
             screenshots/
             artifacts/
             instrument.log
+            bilingual-instrument.log
           if-no-files-found: warn
 
       - name: Upload screenshots
