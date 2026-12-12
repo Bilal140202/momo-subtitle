@@ -155,9 +155,23 @@ object Translation {
      * fetched from our own release). Both implement the same contract, so the
      * pipeline, the editor and the exporter never learn which one ran.
      */
-    fun engine(context: Context): Translator =
-        if (PlayServices.isAvailable(context)) MlKitTranslator(context.applicationContext)
-        else MarianOnnxTranslator(context.applicationContext)
+    fun engine(context: Context): Translator = when {
+        PlayServices.isAvailable(context) -> MlKitTranslator(context.applicationContext)
+        OPUS_ENABLED -> MarianOnnxTranslator(context.applicationContext)
+        else -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
+    }
+
+    /**
+     * The OPUS-MT engine is written and wired, but its ONNX path crashes the
+     * native runtime on the emulator, so it is not shipped in this build. On a
+     * phone without Play services the app says so plainly instead of crashing:
+     * the picker offers only "keep the spoken language".
+     */
+    const val OPUS_ENABLED = false
+
+    const val NO_OPUS_MESSAGE =
+        "This phone has no Google Play services, and the offline translator is not in this build yet. " +
+            "Captions stay in the spoken language."
 
     /** For tests and diagnostics only. */
     fun engineName(context: Context): String =
@@ -168,7 +182,9 @@ object Translation {
      * the OPUS-MT fallback only ships the pairs published on our release, so the
      * picker offers what will actually work rather than failing later.
      */
-    fun supportedTargets(context: Context): List<CaptionLanguage> =
-        if (PlayServices.isAvailable(context)) CaptionLanguages.targets
-        else TranslationModels.captionLanguages()
+    fun supportedTargets(context: Context): List<CaptionLanguage> = when {
+        PlayServices.isAvailable(context) -> CaptionLanguages.targets
+        OPUS_ENABLED -> TranslationModels.captionLanguages()
+        else -> CaptionLanguages.targets.filter { it.code == CaptionLanguages.NONE }
+    }
 }

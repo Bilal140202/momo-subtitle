@@ -355,7 +355,11 @@ fun ImportScreen(
                 }
             }
             GroupNote(
-                if (CaptionLanguages.needsTranslation(target)) {
+                if (!CaptionLanguages.needsTranslation(target)) {
+                    "Captions stay in the language being spoken. Nothing is translated."
+                } else if (Translation.supportedTargets(context).none { it.code == target }) {
+                    Translation.NO_OPUS_MESSAGE
+                } else if (CaptionLanguages.needsTranslation(target)) {
                     "Every caption is written in this language. The first use of a language downloads " +
                         "its on-device model, about 30 MB."
                 } else {
