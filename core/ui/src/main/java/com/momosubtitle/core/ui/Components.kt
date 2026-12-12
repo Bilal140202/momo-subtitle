@@ -92,7 +92,9 @@ fun MomoBackHeader(
     subtitle: String? = null
 ) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
@@ -103,6 +105,7 @@ fun MomoBackHeader(
                 title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
             )
             if (subtitle != null) {

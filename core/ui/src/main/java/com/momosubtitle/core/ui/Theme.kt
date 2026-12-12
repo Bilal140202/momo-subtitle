@@ -1,10 +1,15 @@
 package com.momosubtitle.core.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -14,69 +19,112 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Momo Subtitle is dark-first (professional media utility, docs/DESIGN_SYSTEM.md).
- * The light scheme lands with the Phase 2 user-preference support.
+ * Momo Subtitle is dark-first (professional media utility).
+ *
+ * One colour system, one type scale, one shape language. Elevation is surface
+ * tone, not shadow. Colour never carries meaning on its own: every status is
+ * paired with a word.
  */
+private val LightColors = lightColorScheme(
+    primary = IndigoPrimary,
+    onPrimary = Color.White,
+    primaryContainer = IndigoPrimaryLight,
+    onPrimaryContainer = IndigoPrimaryDark,
+    background = Slate50,
+    surface = Color.White,
+    surfaceVariant = Slate100,
+    onSurface = Slate900,
+    onSurfaceVariant = Slate600,
+    outline = Slate200
+)
+
 private val DarkColors = darkColorScheme(
-    primary = Aqua,
-    onPrimary = Color(0xFF003639),
-    primaryContainer = Color(0xFF004F55),
-    onPrimaryContainer = Color(0xFFC8F7FB),
-    secondary = Periwinkle,
-    onSecondary = Color(0xFF232B55),
-    secondaryContainer = Color(0xFF333C63),
-    onSecondaryContainer = Color(0xFFE3E5FF),
-    tertiary = OkGreen,
-    onTertiary = Color(0xFF00391C),
-    background = InkBg,
-    onBackground = TextPrimary,
-    surface = InkSurface,
-    onSurface = TextPrimary,
-    surfaceVariant = InkSurfaceHigh,
-    onSurfaceVariant = TextSecondary,
-    surfaceContainer = InkSurface,
-    surfaceContainerHigh = InkSurfaceHigh,
-    surfaceContainerHighest = InkSurfaceHighest,
-    outline = InkOutline,
-    error = ErrRed,
-    onError = Color(0xFF3B0A0A)
+    primary = IndigoPrimary,
+    onPrimary = Color.White,
+    primaryContainer = IndigoPrimaryDark,
+    onPrimaryContainer = IndigoPrimaryLight,
+    background = Slate900,
+    surface = Slate800,
+    surfaceVariant = Slate700,
+    onSurface = Slate50,
+    onSurfaceVariant = Slate400,
+    outline = Slate700,
+    // The container roles would otherwise stay Material's purple-grey defaults
+    // and tint the navigation bar and every filled control mauve.
+    surfaceContainerLowest = Slate900,
+    surfaceContainerLow = Slate800,
+    surfaceContainer = Slate800,
+    surfaceContainerHigh = Slate700,
+    surfaceContainerHighest = Slate700,
+    secondaryContainer = IndigoPrimaryDark,
+    onSecondaryContainer = IndigoPrimaryLight
 )
 
 /**
- * Typography override (UI rehaul): weight-contrast hierarchy — SemiBold
- * titles with slightly tightened tracking, Normal body, Medium labels.
- * Monospace stays reserved for SRT timestamps and engine output.
+ * The family type scale, copied from link-vault: six sizes, system sans, one
+ * job each. Monospace is only ever for timecodes.
  */
-val MomoTypography = Typography().run {
-    copy(
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        titleSmall = titleSmall.copy(fontWeight = FontWeight.Medium),
-        bodyLarge = bodyLarge.copy(lineHeight = 22.sp),
-        bodyMedium = bodyMedium.copy(lineHeight = 20.sp),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.Medium)
+val MomoTypography = Typography(
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 32.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     )
-}
-
-/** Corner system: cards 16 dp, sheets/drop-zones 20 dp (design study). */
-val MomoShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp)
 )
 
-/** Monospace styles for timestamps, codecs and counts (docs/DESIGN_SYSTEM.md). */
+/** Monospace, for timecodes only. */
 val MonoSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp)
 val MonoBody = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp)
+val MonoLabel = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp)
 
 @Composable
-fun MomoSubtitleTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = DarkColors,
-        typography = MomoTypography,
-        shapes = MomoShapes,
-        content = content
-    )
+fun MomoSubtitleTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    // Dynamic colour is available but off by default. Both siblings leave it on,
+    // and on a real phone that repaints the app in the wallpaper's colours, so
+    // MomoStack stops looking like MomoStack. A subtitle app that is meant to
+    // belong to the set should show the set's indigo.
+    val context = LocalContext.current
+    val colors = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+    // Material 3 default shapes: neither sibling overrides them.
+    MaterialTheme(colorScheme = colors, typography = MomoTypography, content = content)
 }

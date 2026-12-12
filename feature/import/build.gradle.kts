@@ -36,6 +36,7 @@ dependencies {
     implementation(project(":core:models"))
     implementation(project(":core:storage"))
     implementation(project(":core:translation"))
+    implementation(project(":core:ui"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

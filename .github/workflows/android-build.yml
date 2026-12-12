@@ -127,6 +127,9 @@ jobs:
             set -e
             adb wait-for-device
             adb install -r apk/momo-subtitle-*-release.apk
+            adb shell cmd uimode night yes
+            adb shell settings put secure ui_night_mode 2
+            adb shell am force-stop com.momosubtitle.app
             adb shell am start -W -n com.momosubtitle.app/.MainActivity
             sleep 10
             mkdir -p shots
@@ -137,11 +140,13 @@ jobs:
             adb shell pidof com.momosubtitle.app
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then adb logcat -d | tail -60; exit 1; fi
             python3 scripts/ci/capture_screens.py screenshots
+            adb shell cmd uimode night yes
+            adb shell settings put secure ui_night_mode 2
             adb install -r apk/app-debug.apk
             adb install -r apk/app-debug-androidTest.apk
             adb shell am instrument -w -r com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             mkdir -p artifacts/burnin
-            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
+            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
             ls -l artifacts/burnin
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the instrumented tests did not pass"; adb logcat -d | tail -200; exit 1)
 

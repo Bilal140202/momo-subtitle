@@ -24,10 +24,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,11 +45,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.momosubtitle.core.ui.MonoSmall
+import com.momosubtitle.core.ui.IndigoPrimary
+import com.momosubtitle.core.ui.Slate400
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.SettingsRepository
 import com.momosubtitle.core.common.TimeFormat
@@ -162,14 +168,53 @@ fun ModelsScreen() {
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)
     ) {
         item {
-            Text("Models", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Multilingual Whisper models. Weights download once with SHA-256 verification " +
-                    "and run fully offline afterwards.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val installedCount = vm.specs.count { vm.isInstalled(it) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = IndigoPrimary.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                "W",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = IndigoPrimary
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            "Models",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Downloaded once, runs offline",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            color = Slate500
+                        )
+                    }
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        "$installedCount installed",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
         }
         items(vm.specs, key = { it.id }) { spec ->
@@ -248,8 +293,12 @@ private fun ModelCard(
     onDelete: () -> Unit,
     onSetActive: () -> Unit
 ) {
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -267,37 +316,43 @@ private fun ModelCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         spec.displayName,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
                     )
-                    Text(
-                        "${TimeFormat.humanBytes(spec.sizeBytes)} · ggml Q5_1 · multilingual",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    when {
-                        active -> if (installed) "ACTIVE" else "SELECTED"
-                        downloading -> "DOWNLOADING"
-                        else -> spec.tier.uppercase()
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = when {
-                        active || downloading -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            TimeFormat.humanBytes(spec.sizeBytes),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate400
+                        )
+                        Text(
+                            "  ·  " + when {
+                                active && installed -> "ACTIVE"
+                                active -> "PREFERRED"
+                                downloading -> "DOWNLOADING"
+                                else -> spec.tier.uppercase()
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = when {
+                                active || downloading -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
                     }
-                )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(spec.description, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(6.dp))
             Text(
                 "SHA-256 ${spec.sha256.take(16)}…",
-                style = MonoSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -330,12 +385,12 @@ private fun ModelCard(
                         "${(fraction * 100).toInt()}% · " +
                             "${TimeFormat.humanBytes(progress.downloadedBytes)} / " +
                             TimeFormat.humanBytes(progress.totalBytes),
-                        style = MonoSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         etaText(progress),
-                        style = MonoSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

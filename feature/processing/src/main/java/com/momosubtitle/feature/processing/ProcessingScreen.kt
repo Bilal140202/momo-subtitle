@@ -18,9 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.ChunkStatus
@@ -46,11 +53,11 @@ import com.momosubtitle.core.subtitles.SubtitleSegment
 import com.momosubtitle.core.ui.Aqua
 import com.momosubtitle.core.ui.ErrRed
 import com.momosubtitle.core.ui.InfoBlue
-import com.momosubtitle.core.ui.MomoBackHeader
 import com.momosubtitle.core.ui.MonoBody
 import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.OkGreen
 import com.momosubtitle.core.ui.Radius
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.WarnAmber
 import com.momosubtitle.feature.export.BurnInExportCard
@@ -94,11 +101,29 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
 
     val r = run
     Column(Modifier.fillMaxSize()) {
-        MomoBackHeader(
-            title = project?.name ?: "Processing",
-            onBack = onBack,
-            subtitle = if (r != null && r.status != RunStatus.DONE.name) r.stage else null
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Column {
+                Text(
+                    project?.name ?: "Processing",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (r != null && r.status != RunStatus.DONE.name) r.stage else "Finished",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = Slate500
+                )
+            }
+        }
 
         if (r == null) {
             Text("Run not found.", Modifier.padding(Spacing.xl))
@@ -116,13 +141,14 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
 
         // ---- Hero progress block ----
         Surface(
-            shape = RoundedCornerShape(Radius.sheet),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.xl, vertical = Spacing.md)
+                .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
         ) {
-            Column(Modifier.fillMaxWidth().padding(Spacing.lg)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         "$percent%",
@@ -143,8 +169,8 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 StageStepper(r.stage)
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
-                    "${r.doneChunks}/${r.totalChunks} chunks · ${r.modelId} · ${r.mode}",
-                    style = MonoSmall,
+                    "${r.doneChunks} of ${r.totalChunks} chunks · ${r.modelId} · ${r.mode}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -154,12 +180,15 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
         Column(Modifier.padding(horizontal = Spacing.xl)) {
             when {
                 activeStatus -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedButton(onClick = { Graph.transcription.pause(context, runId) }) {
-                        Text("Pause")
-                    }
-                    TextButton(onClick = { Graph.transcription.cancel(context, runId) }) {
-                        Text("Cancel")
-                    }
+                    OutlinedButton(
+                        onClick = { Graph.transcription.pause(context, runId) },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("Pause") }
+                    TextButton(
+                        onClick = { Graph.transcription.cancel(context, runId) },
+                        modifier = Modifier.height(48.dp)
+                    ) { Text("Cancel") }
                 }
                 status == RunStatus.PAUSED || status == RunStatus.PARTIAL || status == RunStatus.FAILED -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -178,8 +207,9 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 Spacer(Modifier.height(Spacing.lg))
                 Button(
                     onClick = { onOpenStudio(runId) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Open Studio — watch it and fix any line") }
+                    shape = RoundedCornerShape(Radius.card),
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
+                ) { Text("Open Studio and fix any line", style = MaterialTheme.typography.labelLarge) }
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     "Export subtitles",
@@ -188,15 +218,21 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 )
                 Spacer(Modifier.height(Spacing.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Button(onClick = { srtLauncher.launch("${project?.name ?: "subtitles"}-en.srt") }) {
-                        Text("SRT")
-                    }
-                    OutlinedButton(onClick = { vttLauncher.launch("${project?.name ?: "subtitles"}-en.vtt") }) {
-                        Text("VTT")
-                    }
-                    OutlinedButton(onClick = { txtLauncher.launch("${project?.name ?: "subtitles"}-en.txt") }) {
-                        Text("TXT")
-                    }
+                    Button(
+                        onClick = { srtLauncher.launch("${project?.name ?: "subtitles"}-en.srt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("SRT") }
+                    OutlinedButton(
+                        onClick = { vttLauncher.launch("${project?.name ?: "subtitles"}-en.vtt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("VTT") }
+                    OutlinedButton(
+                        onClick = { txtLauncher.launch("${project?.name ?: "subtitles"}-en.txt") },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text("TXT") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -222,7 +258,7 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 val pendingN = chunks.size - doneN - failedN
                 Text(
                     "$doneN done · $failedN failed · $pendingN pending",
-                    style = MonoSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 chunks.filter { it.status == ChunkStatus.FAILED.name }.take(3).forEach { c ->
@@ -247,13 +283,15 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
         LazyColumn(
             Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .padding(horizontal = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             items(segments, key = { it.id }) { seg ->
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ) {
                     Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -262,7 +300,7 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                                 style = MonoSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text("→", style = MonoSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("→", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 TimeFormat.stamp(seg.endMs),
                                 style = MonoSmall,

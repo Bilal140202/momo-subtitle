@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,12 +30,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,16 +47,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.storage.SafUtils
+import com.momosubtitle.core.ui.Slate500
+import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.translation.TranslationMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -205,68 +215,96 @@ fun ImportScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Spacing.xl)
     ) {
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("Import media", style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            onClick = { picker.launch(arrayOf("audio/*", "video/*")) },
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    Modifier
-                        .size(56.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
+            Column {
                 Text(
-                    "Choose audio or video",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    "Import media",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Long interviews work best — processing is chunked and resumable",
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    "Pick a file, choose how it comes out",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                    color = Slate500
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.sm))
 
-        if (mediaUri != null) {
-            Card {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (mediaUri == null) {
+            val dash = MaterialTheme.colorScheme.outline
+            Surface(
+                onClick = { picker.launch(arrayOf("audio/*", "video/*")) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawRoundRect(
+                            color = dash,
+                            cornerRadius = CornerRadius(16.dp.toPx()),
+                            style = Stroke(
+                                width = 1.5.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))
+                            )
+                        )
+                    }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 44.dp, horizontal = Spacing.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.lg))
+                    Text("Choose audio or video", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        "Long interviews work best. Processing is chunked, so a run can resume.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(Spacing.md),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         Modifier
                             .size(48.dp)
                             .background(
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(14.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -276,99 +314,120 @@ fun ImportScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(Spacing.md))
                     Column(Modifier.weight(1f)) {
                         Text(
                             mediaName ?: "media",
                             style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            TimeFormat.humanBytes(mediaSize),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            TimeFormat.humanBytes(mediaSize) + "  \u00b7  ready",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            color = Slate500
+                        )
+                    }
+                    TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/*")) }) {
+                        Text("Change", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        OptionGroup("Output mode") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                TranslationMode.entries.forEach { tm ->
+                    FilterChip(
+                        selected = mode == tm.id,
+                        enabled = tm.available,
+                        onClick = { mode = tm.id },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(if (tm.available) tm.label else tm.label + " \u00b7 later") }
+                    )
+                }
+            }
+            GroupNote(TranslationMode.byId(mode).note)
+        }
+
+        OptionGroup("Spoken language") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                LANGUAGES.forEach { (code, label) ->
+                    FilterChip(
+                        selected = language == code,
+                        onClick = { language = code },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(label) }
+                    )
+                }
+            }
+            GroupNote(
+                "Mixed-language interviews should stay on Auto detect: the language is re-detected per chunk."
+            )
+        }
+
+        OptionGroup("Chunk length") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                listOf(30, 45, 60).forEach { secs ->
+                    FilterChip(
+                        selected = chunkSeconds == secs,
+                        onClick = { chunkSeconds = secs },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text("$secs s") }
+                    )
+                }
+            }
+            GroupNote("Shorter chunks finish sooner but repeat more words at the seams.")
+        }
+
+        OptionGroup("Model") {
+            if (installed.isEmpty()) {
+                Text(
+                    "No model installed yet. Open the Models tab and download Base multilingual Q5_1.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    installed.forEach { spec ->
+                        FilterChip(
+                            selected = modelId == spec.id,
+                            onClick = { modelId = spec.id },
+                            shape = MaterialTheme.shapes.small,
+                            label = { Text(spec.displayName) }
                         )
                     }
                 }
             }
         }
 
-        SectionHeader("Output mode")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TranslationMode.entries.forEach { tm ->
-                FilterChip(
-                    selected = mode == tm.id,
-                    enabled = tm.available,
-                    onClick = { mode = tm.id },
-                    label = { Text(if (tm.available) tm.label else "${tm.label} — later") }
-                )
-            }
-        }
-        Text(
-            TranslationMode.byId(mode).note,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        SectionHeader("Spoken language")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LANGUAGES.forEach { (code, label) ->
-                FilterChip(
-                    selected = language == code,
-                    onClick = { language = code },
-                    label = { Text(label) }
-                )
-            }
-        }
-        Text(
-            "Mixed-language interviews should stay on Auto detect — language is re-detected per chunk.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        SectionHeader("Chunk length")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(30, 45, 60).forEach { secs ->
-                FilterChip(
-                    selected = chunkSeconds == secs,
-                    onClick = { chunkSeconds = secs },
-                    label = { Text("$secs s") }
-                )
-            }
-        }
-
-        SectionHeader("Model")
-        if (installed.isEmpty()) {
-            Text(
-                "No model installed yet — open the Models tab and download the Base multilingual Q5_1.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                installed.forEach { spec ->
-                    FilterChip(
-                        selected = modelId == spec.id,
-                        onClick = { modelId = spec.id },
-                        label = { Text(spec.displayName) }
-                    )
-                }
-            }
-        }
-
         error?.let {
-            Spacer(Modifier.height(12.dp))
-            Card {
+            Spacer(Modifier.height(Spacing.xl))
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(
                     it,
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    color = MaterialTheme.colorScheme.error,
+                    Modifier.padding(Spacing.lg),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Spacing.huge))
+
         if (installed.isEmpty() && mediaUri != null) {
             Button(
                 enabled = !preparing,
@@ -376,37 +435,66 @@ fun ImportScreen(
                     autoStart = true
                     Graph.modelDownload.start(context, "base-q5_1")
                 },
-                modifier = Modifier.fillMaxWidth()
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth().height(56.dp)
             ) {
-                Text("Download the 57 MB model and start")
+                Text("Download the 57 MB model and start", style = MaterialTheme.typography.labelLarge)
             }
+            Spacer(Modifier.height(Spacing.sm))
             Text(
                 "One tap. The model is downloaded once; everything after it runs offline.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Spacing.md))
         }
+
         Button(
             enabled = mediaUri != null && installed.isNotEmpty() && !starting,
             onClick = { startRun() },
-            modifier = Modifier.fillMaxWidth()
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
             Text(
                 when {
-                    preparing -> "Preparing the file…"
-                    starting -> "Starting…"
+                    preparing -> "Preparing the file"
+                    starting -> "Starting"
                     else -> "Start transcription"
-                }
+                },
+                style = MaterialTheme.typography.labelLarge
             )
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Spacing.huge))
+        Spacer(Modifier.height(Spacing.xxl))
+    }
+}
+
+/** A titled group of options in its own card, so the screen reads as a form. */
+@Composable
+private fun OptionGroup(label: String, content: @Composable () -> Unit) {
+    Spacer(Modifier.height(Spacing.xxl))
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = Slate500,
+        modifier = Modifier.padding(start = Spacing.xs, bottom = Spacing.sm)
+    )
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(12.dp)) { content() }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Spacer(Modifier.height(20.dp))
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(8.dp))
+private fun GroupNote(text: String) {
+    Spacer(Modifier.height(Spacing.md))
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
