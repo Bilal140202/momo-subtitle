@@ -157,7 +157,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 Text(
                     "Subtitle Studio",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     if (segments.size == 1) "1 caption, tap it to fix it"
