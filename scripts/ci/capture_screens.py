@@ -36,9 +36,26 @@ def screencap(name):
         print(f"failed to capture {path}")
 
 
-def ui_xml():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    return adb("shell", "cat", "/sdcard/ui.xml").stdout
+def ui_xml(attempts=4):
+    """The UI hierarchy, retried.
+
+    After a screen-size override the first dumps can come back empty or
+    half-written, which is why the Settings and Models shots were missing from
+    the API 35 run. Try a few times before giving up.
+    """
+    last = ""
+    for _ in range(attempts):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        last = adb("shell", "cat", "/sdcard/ui.xml").stdout
+        try:
+            root = ET.fromstring(last)
+        except ET.ParseError:
+            time.sleep(2)
+            continue
+        if any(True for _ in root.iter("node")):
+            return last
+        time.sleep(2)
+    return last
 
 
 def centre_of(xml, label, by_description=False):
@@ -96,7 +113,8 @@ def main():
     # out from wm size, so it follows.
     adb("shell", "wm", "size", "1080x1920")
     adb("shell", "wm", "density", "420")
-    time.sleep(4)
+    # Let the app relayout at the new size before anything is dumped or tapped.
+    time.sleep(8)
     os.makedirs(OUT, exist_ok=True)
     time.sleep(2)
     screencap("01-home.png")
@@ -110,6 +128,11 @@ def main():
         # Settings is a header icon now, so it is tapped by description and the
         # capture goes back Home afterwards for the next tab.
         point = centre_of(xml, tab, by_description=(tab == "Settings"))
+        for _ in range(3):
+            if point is not None:
+                break
+            time.sleep(2)
+            point = centre_of(ui_xml(), tab, by_description=(tab == "Settings"))
         if point is None:
             print(f"tab '{tab}' not on screen, skipping")
             continue

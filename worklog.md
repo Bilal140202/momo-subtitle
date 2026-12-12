@@ -242,3 +242,21 @@ session resumes from the last section of this file.
   `docs/WHATS_NEW_0.5.0.md`.
 - Next: real-phone QA (unchanged), and a Play listing pass once the operator
   wants the store entry.
+
+## 2026-12-12 18:30 — [0.5.1] Import asked for notifications before it drew
+
+- Found while adding the API 35 leg: the Import screen launched the
+  POST_NOTIFICATIONS request on first composition, so on Android 13+ a system
+  dialog covered a screen that had not drawn yet, the activity paused behind it
+  and the screen stayed blank until it was answered. Two Import tests timed out
+  on 35 for exactly this reason (screenshot in the 35 emulator evidence).
+- Fix: ask when a run starts (`askForNotifications()` inside `startRun()`),
+  which is when the progress notification becomes relevant. Declining still
+  transcribes; the FGS runs regardless.
+- 0.5.1, versionCode 9, same key. CI: 8/8 instrumented tests on Android 30 and
+  Android 35, release published.
+- CI capture script: retry the uiautomator dump and the tab lookup after the
+  screen-size override, which is why the Settings and Models shots were missing
+  from the API 35 run.
+- Next: real-phone QA (unchanged); a full store screenshot set from a capture
+  pass at 1080x1920.
