@@ -115,6 +115,12 @@ def main():
     adb("shell", "wm", "density", "420")
     # Let the app relayout at the new size before anything is dumped or tapped.
     time.sleep(8)
+    # Start from the app's own Home. The shell step before this one taps near the
+    # bottom of the screen, which on some versions lands on Import, and then the
+    # Settings icon and the bottom bar are simply not there to find.
+    adb("shell", "am", "force-stop", "com.momosubtitle.app")
+    adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
+    time.sleep(6)
     os.makedirs(OUT, exist_ok=True)
     time.sleep(2)
     screencap("01-home.png")
