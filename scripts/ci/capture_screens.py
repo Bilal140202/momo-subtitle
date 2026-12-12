@@ -66,6 +66,29 @@ def centre_of(xml, label, by_description=False):
     return None
 
 
+def capture_launcher():
+    """The launcher icon as the device draws it, at the size a person sees.
+
+    This is the launcher's rendering of our resources, not our own UI, so it is
+    best effort: a launcher that will not open its drawer just leaves the shot out.
+    """
+    try:
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(3)
+        size = adb("shell", "wm", "size").stdout.strip().split(":")[-1].strip()
+        width, height = (int(value) for value in size.split("x"))
+        adb(
+            "shell", "input", "swipe",
+            str(width // 2), str(int(height * 0.8)),
+            str(width // 2), str(int(height * 0.2)), "400",
+        )
+        time.sleep(3)
+        screencap("00-launcher.png")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
+        print(f"launcher capture skipped: {exc}")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     time.sleep(2)
@@ -91,6 +114,8 @@ def main():
             if back is not None:
                 adb("shell", "input", "tap", str(back[0]), str(back[1]))
                 time.sleep(1)
+
+    capture_launcher()
 
 
 if __name__ == "__main__":

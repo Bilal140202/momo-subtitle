@@ -22,3 +22,9 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
+
+dependencies {
+    // Thumbnailer extracts on Dispatchers.IO; the module had no dependencies of
+    // its own before, and core:common (which exposes coroutines) is not in its path.
+    implementation(libs.kotlinx.coroutines.android)
+}
