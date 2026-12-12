@@ -20,10 +20,18 @@ class BilingualTest {
 
     @Test
     fun anOriginalInAGapGoesToTheNearestEnglishSegment() {
+        // Equal counts, so the English pass is the skeleton. The second original
+        // line sits in the silence between the two English captions and has to
+        // land on the nearer one instead of vanishing.
         val english = listOf(seg(0, 2000, "One."), seg(6000, 8000, "Two."))
-        val out = SegmentPairing.pair(english, listOf(seg(3000, 3400, "gap line")))
-        assertEquals("gap line", out[0].originalText)
+        val out = SegmentPairing.pair(
+            english,
+            listOf(seg(0, 1800, "ひとつ"), seg(3000, 3400, "gap line"))
+        )
+        assertEquals(2, out.size)
+        assertEquals("ひとつ gap line", out[0].originalText)
         assertNull(out[1].originalText)
+        assertEquals("Two.", out[1].text)
     }
 
     @Test
