@@ -24,7 +24,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,12 +44,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.momosubtitle.core.ui.MonoLabel
-import com.momosubtitle.core.ui.MonoSmall
+import com.momosubtitle.core.ui.Slate400
+import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.SettingsRepository
 import com.momosubtitle.core.common.TimeFormat
@@ -163,13 +166,16 @@ fun ModelsScreen() {
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)
     ) {
         item {
-            Text("Models", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(4.dp))
             Text(
-                "Multilingual Whisper models. Weights download once with SHA-256 verification " +
-                    "and run fully offline afterwards.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "Models",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Downloaded once, then everything runs offline.",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                color = Slate500
             )
             Spacer(Modifier.height(16.dp))
         }
@@ -249,8 +255,12 @@ private fun ModelCard(
     onDelete: () -> Unit,
     onSetActive: () -> Unit
 ) {
-    Card {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -279,8 +289,9 @@ private fun ModelCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             TimeFormat.humanBytes(spec.sizeBytes),
-                            style = MonoSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = Slate400
                         )
                         Text(
                             "  ·  " + when {
@@ -288,7 +299,7 @@ private fun ModelCard(
                                 downloading -> "DOWNLOADING"
                                 else -> spec.tier.uppercase()
                             },
-                            style = MonoLabel,
+                            style = MaterialTheme.typography.labelMedium,
                             color = when {
                                 active || downloading -> MaterialTheme.colorScheme.primary
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -302,7 +313,7 @@ private fun ModelCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 "SHA-256 ${spec.sha256.take(16)}…",
-                style = MonoSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -335,12 +346,12 @@ private fun ModelCard(
                         "${(fraction * 100).toInt()}% · " +
                             "${TimeFormat.humanBytes(progress.downloadedBytes)} / " +
                             TimeFormat.humanBytes(progress.totalBytes),
-                        style = MonoSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         etaText(progress),
-                        style = MonoSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
