@@ -264,3 +264,30 @@ session resumes from the last section of this file.
 ## 2026-12-12 23:59 — [0.6.0] Signing key rotated again, with a backup
 - Live key had no readable keystore copy (CI secret only). Replaced it: new PKCS12 keystore, backed up privately to Drive (apps/momosubtitle) before the CI secrets were set. Retired keys stay as they were.
 - 0.6.0, versionCode 10. 0.5.x does not update over it (one uninstall).
+
+## 2026-12-13 02:10 — [0.6.1] Original-language line, and two burn-in fixes
+- Feature: Translate mode gets an opt-in switch, "Also keep what was said"
+  (default off). `ImportRequest.withOriginal` → `runs.withOriginal` (Room
+  migration 1→2). `TranscriptionJobManager` runs a second pass over each chunk
+  in the spoken language and pairs it with the English pass
+  (`SegmentPairing`), `Bilingual.withOriginalLine` puts the original above the
+  English in the Processing preview, exports and burn-in.
+- Pairing: the coarser of the two passes becomes the caption skeleton so the
+  finer one is distributed into it; an original that lands in a silence goes to
+  the nearest caption. A caption whose English is missing shows the original
+  line alone instead of vanishing.
+- Proof: `app/src/androidTest/.../BilingualTest.kt` runs the real Base model on
+  20 s of spoken Japanese (Wikimedia Commons recording, CC BY-SA 4.0, muxed
+  under a 640x360 test picture) with the switch on: 3 captions, 2 carrying both
+  lines, Japanese above English in the burned frame, both Android 30 and 35.
+- Base-model Japanese→English is poor ("21 11, john 18"); the original line is
+  accurate. Noted in the release notes with the Small-model suggestion.
+- Burn-in fixes found through the frame evidence: `CaptionOverlay` set
+  `Paint.Align.CENTER` on a `StaticLayout` that already centres lines, so every
+  line was drawn centred on its own right edge and long lines ran off the left
+  of the picture. Paint is left-aligned now. Space-less CJK lines are broken by
+  display width (`Bilingual.wrapOriginal`) so they fit the frame.
+- CI: the heavy bilingual test now runs in its own instrumentation pass after
+  the UI suite (`-e notClass` / `-e class`), which stopped the UI tests from
+  colliding with the transcription still running in the app process.
+- Next: real-phone QA (unchanged); Small-model translation comparison.
