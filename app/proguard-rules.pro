@@ -14,3 +14,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.momosubtitle.**$$serializer { *; }
+
+# Added for the R8 measurement branch.
+# ONNX Runtime reaches into Java from JNI and reflects over its own classes.
+-keep class ai.onnxruntime.** { *; }
+# ML Kit registers components reflectively.
+-keep class com.google.mlkit.** { *; }
+-dontwarn org.slf4j.**
+-dontwarn com.google.protobuf.**
