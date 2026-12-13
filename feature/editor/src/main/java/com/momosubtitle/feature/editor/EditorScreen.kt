@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -102,6 +103,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
     val listState = rememberLazyListState()
 
@@ -300,6 +302,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 ) {
                     IconButton(
                         onClick = {
+                            // Pressing play closes an open line: losing focus is
+                            // what commits the edit and records its undo step,
+                            // and a user pressing play expects to be done typing.
+                            focusManager.clearFocus()
                             if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                         },
                         modifier = Modifier.testTag("play-pause")
