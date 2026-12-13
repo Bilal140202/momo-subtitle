@@ -154,6 +154,19 @@ class ExportBackgroundTest {
             done.notification.actions.firstOrNull()?.actionIntent?.send()
             Thread.sleep(4_000)
             capture(outDir, "play-opened.png")
+
+            // The system may put a chooser in the way. Pick the video player out
+            // of it, so the last frame is the video rather than a list of apps.
+            val chooser = shell("uiautomator dump /sdcard/window.xml > /dev/null 2>&1; cat /sdcard/window.xml")
+            val player = Regex("text=\"(Gallery|Photos|Video player|Movies)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
+                .find(chooser)
+            if (player != null) {
+                val cx = (player.groupValues[2].toInt() + player.groupValues[4].toInt()) / 2
+                val cy = (player.groupValues[3].toInt() + player.groupValues[5].toInt()) / 2
+                shell("input tap $cx $cy")
+                Thread.sleep(5_000)
+                capture(outDir, "video-playing.png")
+            }
             foreground = shell("dumpsys activity activities")
                 .lines()
                 .firstOrNull { it.contains("mResumedActivity") }
