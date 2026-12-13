@@ -29,6 +29,9 @@ kotlin {
 }
 
 dependencies {
+    // Graph.export and the shared ExportJob state: the burn runs in a service in
+    // the app module, so the screen talks to it through :core:common.
+    implementation(project(":core:common"))
     implementation(project(":core:render"))
     implementation(project(":core:processing"))
     implementation(project(":core:subtitles"))
