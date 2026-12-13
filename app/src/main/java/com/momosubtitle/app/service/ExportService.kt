@@ -107,7 +107,7 @@ class ExportService : Service() {
                 inputUri = Uri.parse(req.inputUri),
                 outputFile = file,
                 captions = req.cues.map { TimedCaption(it.startMs, it.endMs, it.lines) },
-                style = CaptionStyle.CLEAN,
+                style = CaptionStyle.byId(req.captionStyle),
                 videoKbps = req.videoKbps,
                 callback = object : CaptionBurner.Callback {
                     override fun onProgress(fraction: Float) {

@@ -22,7 +22,9 @@ data class ExportRequest(
     val outputName: String,
     val cues: List<ExportCue>,
     /** Video bitrate in kbps, or 0 to keep what the source has. */
-    val videoKbps: Int = 0
+    val videoKbps: Int = 0,
+    /** Which caption preset to burn: clean, social or boxed. */
+    val captionStyle: String = "clean"
 )
 
 /**

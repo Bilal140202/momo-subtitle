@@ -100,6 +100,11 @@ class SettingsViewModel(
         state = state.copy(exportQuality = v)
     }
 
+    fun setCaptionStyle(v: String) = viewModelScope.launch {
+        settings.setCaptionStyle(v)
+        state = state.copy(captionStyle = v)
+    }
+
     /** Only the app's own cache: working files for renders, nothing the user made. */
     fun clearCache() = viewModelScope.launch {
         val before = cacheBytes
@@ -272,6 +277,33 @@ fun SettingsScreen() {
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 "The export screen starts on this. You can change it for one file without changing this.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(Spacing.lg))
+            Text("Caption style", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                listOf(
+                    "clean" to "Clean",
+                    "social" to "Social",
+                    "boxed" to "Boxed"
+                ).forEach { (id, label) ->
+                    FilterChip(
+                        selected = s.captionStyle == id,
+                        onClick = { vm.setCaptionStyle(id) },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "Clean is white text in a soft box. Social is bigger and uppercase with no box. Boxed is smaller text in a solid box for busy footage. The editor still lets every detail move.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

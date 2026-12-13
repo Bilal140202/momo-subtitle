@@ -85,6 +85,20 @@ data class CaptionStyle(
         /** A starting point, not the ceiling: the editor lets every field move from here. */
         val PRESETS: List<CaptionStyle> = listOf(CLEAN, SOCIAL, BOXED)
 
+        /** The id a setting stores, and the style it names. */
+        fun byId(id: String): CaptionStyle = when (id.lowercase()) {
+            "social" -> SOCIAL
+            "boxed" -> BOXED
+            else -> CLEAN
+        }
+
+        /** The id for a preset, for writing back to settings. */
+        fun idOf(style: CaptionStyle): String = when (style.label.lowercase()) {
+            "social" -> "social"
+            "boxed" -> "boxed"
+            else -> "clean"
+        }
+
         /** Bounds the UI uses, and the renderer clamps to, so no style can draw nothing. */
         const val MIN_FONT_FRACTION = 0.02f
         const val MAX_FONT_FRACTION = 0.16f

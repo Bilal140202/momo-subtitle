@@ -84,12 +84,14 @@ fun ExportScreen(
     val context = LocalContext.current
 
     var quality by remember { mutableStateOf(QUALITIES[0]) }
+    var captionStyle by remember { mutableStateOf("clean") }
     val scope = rememberCoroutineScope()
 
     // The last quality used, so the second export does not start from scratch.
     LaunchedEffect(Unit) {
-        val remembered = runCatching { Graph.settings.current().exportQuality }.getOrNull()
-        QUALITIES.firstOrNull { it.id == remembered }?.let { quality = it }
+        val current = runCatching { Graph.settings.current() }.getOrNull()
+        QUALITIES.firstOrNull { it.id == current?.exportQuality }?.let { quality = it }
+        current?.captionStyle?.let { captionStyle = it }
     }
     var notificationsOff by remember { mutableStateOf(false) }
     val job by ExportJob.state.collectAsState()
@@ -123,7 +125,8 @@ fun ExportScreen(
                 outputUri = uri.toString(),
                 outputName = outputName(),
                 cues = cues.map { ExportCue(it.startMs, it.endMs, it.lines) },
-                videoKbps = quality.videoKbps
+                videoKbps = quality.videoKbps,
+                captionStyle = captionStyle
             )
         )
     }

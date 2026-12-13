@@ -20,7 +20,9 @@ data class MomoSettings(
     /** The quality the last export used, so the next one starts there. */
     val exportQuality: String = "source",
     /** "system", "dark" or "light". The app is drawn dark first. */
-    val themeMode: String = "system"
+    val themeMode: String = "system",
+    /** Which caption preset an export starts from: clean, social or boxed. */
+    val captionStyle: String = "clean"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -35,7 +37,8 @@ class SettingsRepository(private val context: Context) {
             defaultMode = p[KEY_MODE] ?: "translate",
             activeModelId = p[KEY_ACTIVE_MODEL] ?: "base-q5_1",
             exportQuality = p[KEY_EXPORT_QUALITY] ?: "source",
-            themeMode = p[KEY_THEME_MODE] ?: "system"
+            themeMode = p[KEY_THEME_MODE] ?: "system",
+            captionStyle = p[KEY_CAPTION_STYLE] ?: "clean"
         )
     }
 
@@ -48,6 +51,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setActiveModel(value: String) { dataStore.edit { it[KEY_ACTIVE_MODEL] = value } }
     suspend fun setExportQuality(value: String) { dataStore.edit { it[KEY_EXPORT_QUALITY] = value } }
     suspend fun setThemeMode(value: String) { dataStore.edit { it[KEY_THEME_MODE] = value } }
+    suspend fun setCaptionStyle(value: String) { dataStore.edit { it[KEY_CAPTION_STYLE] = value } }
 
     private fun defaultThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
 
@@ -59,5 +63,6 @@ class SettingsRepository(private val context: Context) {
         val KEY_ACTIVE_MODEL = stringPreferencesKey("active_model_id")
         val KEY_EXPORT_QUALITY = stringPreferencesKey("export_quality")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        val KEY_CAPTION_STYLE = stringPreferencesKey("caption_style")
     }
 }
