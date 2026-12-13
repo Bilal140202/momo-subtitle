@@ -141,7 +141,7 @@ class ProcessingProgressTest {
         render(
             runId,
             "progress-zero.png",
-            listOf("0%", "0/5", "0 done \u00b7 0 failed \u00b7 5 pending")
+            listOf("0%", "0/5", "0 done \u00b7 0 failed \u00b7 5 to go")
         )
     }
 
@@ -171,14 +171,14 @@ class ProcessingProgressTest {
         render(
             runId,
             "progress-failed-chunk.png",
-            listOf("60%", "3/5", "3 done \u00b7 1 failed \u00b7 1 pending")
+            listOf("60%", "3/5", "3 done \u00b7 1 failed \u00b7 1 to go")
         )
     }
 
     @Test
     fun buildStageShowsAFullBar() {
         val runId = seed("BUILDING", 5, 5, 0, 1f, "Rebuilding subtitle order")
-        render(runId, "progress-build.png", listOf("100%", "5/5", "5 done \u00b7 0 failed \u00b7 0 pending"))
+        render(runId, "progress-build.png", listOf("100%", "5/5", "5 done \u00b7 0 failed \u00b7 0 to go"))
     }
 
     @Test
@@ -213,7 +213,7 @@ class ProcessingProgressTest {
             "progress-failed.png",
             listOf(
                 "Stopped",
-                "The small-q5_1 model is not on this phone yet. Download it once and this run can carry on.",
+                "The speech model is not on this phone yet. Download it once and this run can carry on.",
                 "Open the models"
             )
         )
