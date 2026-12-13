@@ -193,27 +193,34 @@ class ExportBackgroundTest {
                 val view = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(exportedUri, "video/mp4")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                // Momo declares an ACTION_VIEW filter for video/*, so resolving
-                // the default lands back in our own import screen. Pick a player
-                // that is not us: that is the app a user would choose anyway.
-                val candidates = target.packageManager
-                    .queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
-                    .map { it.activityInfo }
-                    .filter { it.packageName != target.packageName }
-                val player = candidates.firstOrNull {
-                    val name = (it.packageName + it.name).lowercase()
-                    name.contains("gallery") || name.contains("movie") || name.contains("video") ||
-                        name.contains("photos")
-                } ?: candidates.firstOrNull()
-                if (player != null) {
-                    view.component = ComponentName(player.packageName, player.name)
-                    playerUsed = "${player.packageName}/${player.name}"
-                    runCatching { target.startActivity(view) }
+                // Momo declares an ACTION_VIEW filter for video/*, and Android 11's
+                // package visibility hides the other handlers from our own query,
+                // so the test asks for the players by name and checks which one
+                // actually came to the front.
+                val candidates = listOf(
+                    "com.android.gallery3d/.app.MovieActivity",
+                    "com.android.gallery3d/.app.GalleryActivity",
+                    "com.google.android.apps.photos/.picker.MediaPickerActivity",
+                    "com.android.documentsui/.files.FilesActivity"
+                )
+                for (candidate in candidates) {
+                    val component = ComponentName.unflattenFromString(candidate) ?: continue
+                    val started = runCatching {
+                        target.startActivity(
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(exportedUri, "video/mp4")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                .setComponent(component)
+                        )
+                    }.isSuccess
+                    if (!started) continue
                     Thread.sleep(6_000)
+                    val front = resumedActivity()
+                    playerUsed = "$candidate -> ${front.substringAfter("u0 ").substringBefore(" t")}"
                     capture(outDir, "video-playing.png")
-                } else {
-                    playerUsed = "no player other than Momo"
+                    if (!front.contains(target.packageName) && !front.contains("ResolverActivity")) break
                 }
+                if (playerUsed == "none") playerUsed = "no player other than Momo"
             } else {
                 playbackRoute = "through the chooser"
             }
