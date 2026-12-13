@@ -7,8 +7,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import com.momosubtitle.app.navigation.MomoRoot
+import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.ui.MomoSubtitleTheme
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
 
@@ -17,7 +23,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val incoming = sharedMedia(intent)
         setContent {
-            MomoSubtitleTheme {
+            // The theme is a setting, so it is read from settings rather than
+            // fixed at build time. The app is drawn dark first: "system" on a
+            // phone that has never been in light mode looks the way it always did.
+            val mode by remember { Graph.settings.settings.map { it.themeMode } }
+                .collectAsState(initial = "system")
+            val dark = when (mode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            MomoSubtitleTheme(darkTheme = dark) {
                 MomoRoot(initialMediaUri = incoming)
             }
         }

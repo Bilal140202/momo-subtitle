@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val settings: SettingsRepository,
-    appContext: Context
+    private val appContext: Context
 ) : ViewModel() {
 
     var state by mutableStateOf(MomoSettings(2, 30, "auto", "translate", "base-q5_1"))
@@ -54,6 +54,10 @@ class SettingsViewModel(
     var modelBytes by mutableStateOf(0L)
         private set
     var systemInfo by mutableStateOf("")
+        private set
+    var cacheBytes by mutableStateOf(0L)
+        private set
+    var clearedMessage by mutableStateOf<String?>(null)
         private set
 
     init {
@@ -63,6 +67,7 @@ class SettingsViewModel(
             state = settings.current()
             modelBytes = repo.totalModelBytes()
         }
+        cacheBytes = cacheSize()
     }
 
     fun setThreads(v: Int) = viewModelScope.launch {
@@ -83,6 +88,30 @@ class SettingsViewModel(
     fun setMode(v: String) = viewModelScope.launch {
         settings.setDefaultMode(v)
         state = state.copy(defaultMode = v)
+    }
+
+    fun setTheme(v: String) = viewModelScope.launch {
+        settings.setThemeMode(v)
+        state = state.copy(themeMode = v)
+    }
+
+    fun setExportQuality(v: String) = viewModelScope.launch {
+        settings.setExportQuality(v)
+        state = state.copy(exportQuality = v)
+    }
+
+    /** Only the app's own cache: working files for renders, nothing the user made. */
+    fun clearCache() = viewModelScope.launch {
+        val before = cacheBytes
+        appContext.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        cacheBytes = cacheSize()
+        clearedMessage = "Freed ${TimeFormat.humanBytes(before - cacheBytes)}."
+    }
+
+    private fun cacheSize(): Long {
+        fun size(f: java.io.File): Long =
+            if (f.isDirectory) (f.listFiles()?.sumOf { size(it) } ?: 0L) else f.length()
+        return size(appContext.cacheDir)
     }
 }
 
@@ -116,6 +145,27 @@ fun SettingsScreen() {
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
             color = Slate500
         )
+
+        SettingsGroup("Appearance") {
+            Text("Theme", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                listOf("system" to "System", "dark" to "Dark", "light" to "Light").forEach { (id, label) ->
+                    FilterChip(
+                        selected = s.themeMode == id,
+                        onClick = { vm.setTheme(id) },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "Dark is the theme Momo was drawn for. Light is there for people who keep their phone bright all day.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         SettingsGroup("Performance") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,6 +248,33 @@ fun SettingsScreen() {
                     )
                 }
             }
+            Spacer(Modifier.height(Spacing.lg))
+            Text("Export quality", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                listOf(
+                    "source" to "Same as source",
+                    "high" to "High",
+                    "balanced" to "Balanced",
+                    "small" to "Small"
+                ).forEach { (id, label) ->
+                    FilterChip(
+                        selected = s.exportQuality == id,
+                        onClick = { vm.setExportQuality(id) },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "The export screen starts on this. You can change it for one file without changing this.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         SettingsGroup("Storage") {
@@ -208,6 +285,23 @@ fun SettingsScreen() {
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 "Working files (extracted audio, pieces) live in app-private storage and go away with the project. You choose where exports go every time.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.lg))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Temporary files", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(TimeFormat.humanBytes(vm.cacheBytes), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            androidx.compose.material3.OutlinedButton(
+                onClick = { vm.clearCache() },
+                shape = MaterialTheme.shapes.small
+            ) { Text("Clear temporary files") }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                vm.clearedMessage
+                    ?: "Renders and extracted audio in progress live here. Clearing them never touches your videos, your projects or your exported files.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
