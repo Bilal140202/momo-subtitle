@@ -367,3 +367,25 @@ session resumes from the last section of this file.
   drifts on names; ML Kit keeps the Japanese proper nouns untranslated. The
   ja->en->hi double hop costs meaning either way.
 - Next: the editor pass (StudioTest still held out), then export from the editor.
+
+## 2026-12-13 14:45 — [engine] M2M100 direct, and the editor opened up
+- The English hop was inventing place names, so the engine is M2M100-418M (MIT)
+  on ONNX Runtime: one step from any of its 97 languages to any other. Model
+  files on the m2m100-v1 release, downloaded at first use with resume and a
+  SHA-256 check, never bundled.
+- The tokenizer is built from the model's own tokenizer.json order. The
+  sentencepiece file shipped with the same model has a different id order and
+  produces fluent garbage if used; that is now a unit test with the reference ids.
+- Memory gate: 4 GB of RAM gets M2M100, below that ML Kit where Play services
+  exists, below that the OPUS hop. The app says which engine ran and why.
+- Two decode defects found on the emulator and fixed: the mask hid EOS so
+  captions repeated until the token budget ran out, and the encoder output was
+  flattened as a batch instead of the first row of one.
+- Editor: the caption list had zero height because the player and editing card
+  took the whole screen (proved with a semantics-tree probe, since removed);
+  pressing play now closes the line being edited; an added line is undoable the
+  moment it exists; renumbering is one transaction.
+- Home: the conditional empty-state item made the list shrink from three items to
+  two and crashed the lazy list. It is a permanent slot now.
+- Export from the editor: SRT/VTT/TXT, a soft subtitle track muxed with
+  MediaMuxer (no re-encode), and burn-in. The three format buttons wrap.
