@@ -89,9 +89,7 @@ fun ImportScreen(
     var mediaSize by remember { mutableStateOf(-1L) }
     var target by remember { mutableStateOf("en") }
     var language by remember { mutableStateOf("auto") }
-    // Both lines are the app's core output, so it starts on. Turn it off for
-    // one language only.
-    var withOriginal by remember { mutableStateOf(true) }
+    var withOriginal by remember { mutableStateOf(false) }
     var chunkSeconds by remember { mutableStateOf(30) }
     var modelId by remember(settings?.activeModelId) {
         mutableStateOf(settings?.activeModelId ?: "base-q5_1")
@@ -415,7 +413,7 @@ fun ImportScreen(
                         onCheckedChange = { withOriginal = it }
                     )
                 }
-                GroupNote("No extra processing: the transcript is made anyway. On by default; turn it off to get one language only.")
+                GroupNote("No extra processing: the transcript is made anyway. Off by default.")
             }
         }
 
