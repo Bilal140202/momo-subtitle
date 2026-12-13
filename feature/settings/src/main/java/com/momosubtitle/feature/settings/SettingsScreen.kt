@@ -160,7 +160,7 @@ fun SettingsScreen() {
             }
             Spacer(Modifier.height(Spacing.sm))
             Text(
-                "Shorter chunks start producing captions sooner. The best balance differs per phone, so try each on one real file.",
+                "Shorter pieces start producing captions sooner. The best balance differs per phone, so try each on one real file.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -207,7 +207,7 @@ fun SettingsScreen() {
             }
             Spacer(Modifier.height(Spacing.sm))
             Text(
-                "Working files (extracted audio, chunks) live in app-private storage and go away with the project. You choose where exports go every time.",
+                "Working files (extracted audio, pieces) live in app-private storage and go away with the project. You choose where exports go every time.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

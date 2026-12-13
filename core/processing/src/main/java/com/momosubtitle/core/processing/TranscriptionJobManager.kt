@@ -105,7 +105,7 @@ class TranscriptionJobManager(
     override fun pause(runId: String) {
         jobs.remove(runId)?.cancel()
         scope.launch {
-            setStatus(runId, RunStatus.PAUSED, "Paused — will resume from last completed chunk")
+            setStatus(runId, RunStatus.PAUSED, "Paused — will resume from the last finished piece")
         }
     }
 
@@ -432,7 +432,7 @@ class TranscriptionJobManager(
             if (current != null && current.status != RunStatus.CANCELLED.name &&
                 current.status != RunStatus.FAILED.name
             ) {
-                setStatus(runId, RunStatus.PAUSED, "Paused — will resume from last completed chunk")
+                setStatus(runId, RunStatus.PAUSED, "Paused — will resume from the last finished piece")
             }
         } catch (t: Throwable) {
             setStatus(runId, RunStatus.FAILED, t.message ?: "Unexpected pipeline error")

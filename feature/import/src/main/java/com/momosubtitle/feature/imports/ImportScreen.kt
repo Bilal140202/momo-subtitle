@@ -287,7 +287,7 @@ fun ImportScreen(
                     Text("Choose audio or video", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(Spacing.xs))
                     Text(
-                        "Long interviews work best. Processing is chunked, so a run can resume.",
+                        "Long interviews work best. Processing happens in pieces, so a run can resume.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -383,7 +383,7 @@ fun ImportScreen(
                 }
             }
             GroupNote(
-                "Mixed-language interviews should stay on Auto detect: the language is re-detected per chunk."
+                "Mixed-language interviews should stay on Auto detect: the language is re-detected for each piece."
             )
         }
 
@@ -428,7 +428,7 @@ fun ImportScreen(
                     )
                 }
             }
-            GroupNote("Shorter chunks finish sooner but repeat more words at the seams.")
+            GroupNote("Shorter pieces finish sooner but repeat more words at the seams.")
         }
 
         OptionGroup("Model") {

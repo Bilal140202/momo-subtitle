@@ -513,7 +513,7 @@ private fun failureReason(
                     "The captions are still here in the spoken language."
             )
         error.isNullOrBlank() && status == RunStatus.PARTIAL ->
-            Reason("Some chunks did not finish. The captions from the rest are ready.")
+            Reason("Some pieces did not finish. The captions from the rest are ready.")
         error.isNullOrBlank() -> Reason("The run stopped at: $stage")
         else -> Reason(error)
     }

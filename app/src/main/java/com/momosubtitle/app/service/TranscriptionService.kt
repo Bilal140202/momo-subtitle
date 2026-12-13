@@ -216,9 +216,9 @@ class TranscriptionService : Service() {
 
     private fun notifyFinal(name: String, done: Int, total: Int, status: RunStatus) {
         val (title, text) = when (status) {
-            RunStatus.DONE -> "Subtitles ready" to "$name · $total chunks complete"
+            RunStatus.DONE -> "Subtitles ready" to "$name · $total pieces complete"
             RunStatus.PARTIAL -> "Subtitles mostly ready" to
-                "$name · $done/$total chunks — resume to retry failed ones"
+                "$name · $done/$total pieces — resume to retry failed ones"
             RunStatus.FAILED -> "Transcription failed" to name
             else -> "Transcription cancelled" to name
         }
