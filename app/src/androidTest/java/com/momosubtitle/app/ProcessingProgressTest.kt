@@ -109,7 +109,7 @@ class ProcessingProgressTest {
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    ProcessingScreen(runId = runId, onBack = {}, onOpenStudio = {})
+                    ProcessingScreen(runId = runId, onBack = {}, onOpenStudio = {}, onExport = {})
                 }
             }
         }

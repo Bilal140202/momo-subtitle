@@ -64,7 +64,6 @@ import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.WarnAmber
-import com.momosubtitle.feature.export.BurnInExportCard
 import com.momosubtitle.feature.export.SubtitleFileExporter
 import com.momosubtitle.feature.export.SubtitleFormat
 import kotlinx.coroutines.launch
@@ -79,6 +78,7 @@ fun ProcessingScreen(
     runId: String,
     onBack: () -> Unit,
     onOpenStudio: (String) -> Unit,
+    onExport: (String) -> Unit,
     onOpenModels: () -> Unit = {}
 ) {
     val db = Graph.database
@@ -332,11 +332,13 @@ fun ProcessingScreen(
 
                 if (project != null && project.mediaUri.isNotBlank()) {
                     Spacer(Modifier.height(Spacing.lg))
-                    BurnInExportCard(
-                        mediaUri = project.mediaUri,
-                        cues = cues(),
-                        projectName = project.name
-                    )
+                    // One way to a video file: the export screen, which owns the
+                    // quality choice and the measured progress.
+                    OutlinedButton(
+                        onClick = { onExport(runId) },
+                        shape = RoundedCornerShape(Radius.card),
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                    ) { Text("Export a video with captions", style = MaterialTheme.typography.labelLarge) }
                 }
             }
 

@@ -55,9 +55,11 @@ object Routes {
     const val IMPORT = "import"
     const val PROCESSING = "processing/{runId}"
     const val EDITOR = "editor/{runId}"
+    const val EXPORT = "export/{runId}"
 
     fun processing(runId: String) = "processing/$runId"
     fun editor(runId: String) = "editor/$runId"
+    fun export(runId: String) = "export/$runId"
 }
 
 enum class TopLevelDestination(val route: String, val label: String, val icon: ImageVector) {
@@ -128,12 +130,17 @@ fun MomoRoot(initialMediaUri: String? = null) {
                     runId = runId,
                     onBack = { navController.popBackStack() },
                     onOpenStudio = { id -> navController.navigate(Routes.editor(id)) },
+                    onExport = { id -> navController.navigate(Routes.export(id)) },
                     onOpenModels = { navController.navigate(Routes.MODELS) }
                 )
             }
             composable(Routes.EDITOR) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()
                 EditorScreen(runId = runId, onBack = { navController.popBackStack() })
+            }
+            composable(Routes.EXPORT) { entry ->
+                val runId = entry.arguments?.getString("runId").orEmpty()
+                ExportRoute(runId = runId, onBack = { navController.popBackStack() })
             }
         }
     }
