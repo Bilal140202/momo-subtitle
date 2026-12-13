@@ -352,3 +352,18 @@ session resumes from the last section of this file.
   docs/pending/MarianOnnxTranslator.kt.txt and in git at 171f869), versionCode
   13. Next: find the crash with ORT verbose logging, ABI splits and the opset,
   then bring the engine back and prove the no-Play-services leg.
+
+## 2026-12-13 08:50 — [0.8.0] Both engines proven, one APK per architecture
+- OPUS-MT is back and proven: the segfault was a use-after-free in my decode loop
+  (the encoder mask and hidden state were closed at the end of every step and
+  reused by the next), and the empty captions were the pad token being emitted
+  because it was not masked. Both fixed in MarianOnnxTranslator.
+- ABI splits (armeabi-v7a, arm64-v8a, x86_64) plus a universal APK: arm64 48.8 MB,
+  armeabi-v7a 36.6 MB, x86_64 52.6 MB, universal 88.9 MB.
+- CI legs now prove each engine on the device class that would use it: api-30
+  `default` (no Play services) asserts engine "opus-mt", api-35 Play-enabled
+  asserts "mlkit", and the test writes the engine name into the artifact.
+- Both engines on the same clip, Hindi captions: OPUS reads more fluently and
+  drifts on names; ML Kit keeps the Japanese proper nouns untranslated. The
+  ja->en->hi double hop costs meaning either way.
+- Next: the editor pass (StudioTest still held out), then export from the editor.
