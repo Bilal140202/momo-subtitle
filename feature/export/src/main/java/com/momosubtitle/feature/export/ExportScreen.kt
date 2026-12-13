@@ -79,7 +79,9 @@ fun ExportScreen(
     cues: List<Cue>,
     durationMs: Long?,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Where the file goes. Tests pass a file in the app's own storage. */
+    destinationOverride: Uri? = null
 ) {
     val context = LocalContext.current
 
@@ -110,10 +112,7 @@ fun ExportScreen(
         return "$base-captions.mp4"
     }
 
-    val destination = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("video/mp4")
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun startExport(uri: Uri) {
         val cacheFile = File(context.cacheDir, "export-${System.currentTimeMillis()}.mp4")
         savedName = null
         savedUri = null
@@ -165,6 +164,10 @@ fun ExportScreen(
             }
         )
     }
+
+    val destination = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("video/mp4")
+    ) { uri -> if (uri != null) startExport(uri) }
 
     Column(modifier.fillMaxSize().padding(horizontal = Spacing.xl)) {
         Row(
@@ -233,7 +236,10 @@ fun ExportScreen(
                 Spacer(Modifier.height(Spacing.xl))
                 Button(
                     enabled = cues.isNotEmpty() && mediaUri.isNotBlank(),
-                    onClick = { destination.launch(outputName()) },
+                    onClick = {
+                        val fixed = destinationOverride
+                        if (fixed != null) startExport(fixed) else destination.launch(outputName())
+                    },
                     shape = RoundedCornerShape(Radius.card),
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) { Text("Export video with captions") }

@@ -1,0 +1,128 @@
+package com.momosubtitle.app
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.momosubtitle.core.subtitles.Cue
+import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.export.ExportScreen
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * The export screen with a real burn on a real file.
+ *
+ * The point is not that the screen renders: it is that the numbers on it come
+ * from the renderer. So the test starts an export, samples the percentage
+ * twice, and fails if it did not move, and it fails if the time left was never
+ * filled in, because a screen that shows a number it made up would pass a
+ * picture-only test and fail this one.
+ */
+@RunWith(AndroidJUnit4::class)
+class ExportScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val target = instrumentation.targetContext
+
+    @Test
+    fun aRealBurnMovesThePercentageAndShowsTheTimeLeft() {
+        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+        val clip = File(target.filesDir, "export-clip.mp4")
+        instrumentation.context.assets.open("sample.mp4").use { input ->
+            clip.outputStream().use { input.copyTo(it) }
+        }
+        val destination = File(target.filesDir, "export-result.mp4")
+        destination.delete()
+
+        val cues = listOf(
+            Cue(0, 1_200, listOf("So the first thing I want to ask about")),
+            Cue(1_200, 2_600, listOf("is the winter launch, and how close it was.")),
+            Cue(2_600, 4_000, listOf("We moved it twice and the team still shipped."))
+        )
+
+        compose.setContent {
+            MomoSubtitleTheme(darkTheme = true) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExportScreen(
+                        projectName = "export-clip.mp4",
+                        mediaUri = Uri.fromFile(clip).toString(),
+                        cues = cues,
+                        durationMs = 4_000,
+                        onBack = {},
+                        destinationOverride = Uri.fromFile(destination)
+                    )
+                }
+            }
+        }
+
+        compose.waitForIdle()
+        capture(outDir, "export-before.png")
+
+        compose.onNodeWithText("Export video with captions").performClick()
+
+        // Wait for the render to report, then take a sample.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText("Preparing the video").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Drawing the captions on every frame").fetchSemanticsNodes().isNotEmpty()
+        }
+        Thread.sleep(1_500)
+        capture(outDir, "export-running-1.png")
+        val first = percentOnScreen()
+
+        Thread.sleep(2_500)
+        capture(outDir, "export-running-2.png")
+        val second = percentOnScreen()
+
+        assertTrue("the percentage should be on screen, saw $first", first != null)
+        assertTrue("the percentage should move during a real burn: $first then $second", second != null && second > first!!)
+
+        // The time left is only shown once a rate exists, so it must appear at
+        // some point during a render of a real clip.
+        val sawTimeLeft = compose.onAllNodesWithText("left", substring = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        assertTrue("the screen should say how long is left once it has a rate", sawTimeLeft)
+
+        compose.waitUntil(timeoutMillis = 120_000) {
+            compose.onAllNodesWithText("Saved", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture(outDir, "export-done.png")
+        assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
+        File(outDir, "export-result.txt").writeText(
+            "first: ${first}% second: ${second}%\n" +
+                "bytes: ${destination.length()}\n"
+        )
+    }
+
+    /** The big percentage on the running card, as an Int. */
+    private fun percentOnScreen(): Int? {
+        val node = compose.onAllNodesWithText("%", substring = true).fetchSemanticsNodes()
+        if (node.isEmpty()) return null
+        val text = node.first().config
+        val value = text.toString()
+        val match = Regex("(\\d{1,3})%").find(value) ?: return null
+        return match.groupValues[1].toIntOrNull()
+    }
+
+    private fun capture(dir: File, name: String) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
