@@ -71,13 +71,18 @@ jobs:
       - name: Unit tests
         run: ./gradlew :core:subtitles:test :core:translation:test --stacktrace
 
-      - name: Verify the signed release APK
+      - name: Verify the signed release APKs
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs "$APK"
-          "$BT/aapt2" dump badging "$APK" | head -5
-          cp "$APK" "momo-subtitle-$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')-release.apk"
+          VERSION=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          for APK in app/build/outputs/apk/release/*.apk; do
+            ABI=$(basename "$APK" .apk | sed 's/^app-//; s/-release$//')
+            echo "== $ABI"
+            "$BT/apksigner" verify --print-certs "$APK"
+            "$BT/aapt2" dump badging "$APK" | head -3
+            cp "$APK" "momo-subtitle-$VERSION-$ABI-release.apk"
+          done
+          ls -l momo-subtitle-*-release.apk
 
       - name: Collect the APKs into one flat folder
         run: |
@@ -110,7 +115,7 @@ jobs:
           - api-level: 30
             target: default
             engine: opus-mt
-            translation: "false"
+            translation: "true"
           - api-level: 35
             target: google_apis_playstore
             engine: mlkit
@@ -144,7 +149,7 @@ jobs:
           script: |
             set -e
             adb wait-for-device
-            adb install -r apk/momo-subtitle-*-release.apk
+            adb install -r $(ls apk/momo-subtitle-*universal-release.apk 2>/dev/null | head -1)
             adb shell cmd uimode night yes
             adb shell settings put secure ui_night_mode 2
             adb shell am force-stop com.momosubtitle.app
@@ -160,8 +165,8 @@ jobs:
             python3 scripts/ci/capture_screens.py screenshots
             adb shell cmd uimode night yes
             adb shell settings put secure ui_night_mode 2
-            adb install -r apk/app-debug.apk
-            adb install -r apk/app-debug-androidTest.apk
+            adb install -r $(ls apk/app-universal-debug.apk 2>/dev/null | head -1)
+            adb install -r $(ls apk/app-universal-debug-androidTest.apk 2>/dev/null | head -1)
             adb shell am instrument -w -r -e notClass com.momosubtitle.app.TranslationTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
             adb shell am force-stop com.momosubtitle.app

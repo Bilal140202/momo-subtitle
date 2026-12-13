@@ -157,17 +157,17 @@ object Translation {
      */
     fun engine(context: Context): Translator = when {
         PlayServices.isAvailable(context) -> MlKitTranslator(context.applicationContext)
+        OPUS_ENABLED -> MarianOnnxTranslator(context.applicationContext)
         else -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
     }
 
     /**
-     * The OPUS-MT engine is written (docs/pending/MarianOnnxTranslator.kt.txt,
-     * and in git at 171f869) but its ONNX path crashes the native runtime on the
-     * emulator, so neither it nor ONNX Runtime is in this build: that was 74 MB
-     * of dead weight in the APK. On a phone without Play services the app says
-     * so plainly instead of crashing.
+     * The OPUS-MT engine: ONNX Runtime, int8 Marian models fetched from our own
+     * release. It crashed the native runtime once because the decode loop closed
+     * tensors it went on using; that is fixed and it is proven on a phone with no
+     * Play services.
      */
-    const val OPUS_ENABLED = false
+    const val OPUS_ENABLED = true
 
     const val NO_OPUS_MESSAGE =
         "This phone has no Google Play services, and the offline translator is not in this build yet. " +
