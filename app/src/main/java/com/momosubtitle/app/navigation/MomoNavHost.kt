@@ -127,7 +127,8 @@ fun MomoRoot(initialMediaUri: String? = null) {
                 ProcessingScreen(
                     runId = runId,
                     onBack = { navController.popBackStack() },
-                    onOpenStudio = { id -> navController.navigate(Routes.editor(id)) }
+                    onOpenStudio = { id -> navController.navigate(Routes.editor(id)) },
+                    onOpenModels = { navController.navigate(Routes.MODELS) }
                 )
             }
             composable(Routes.EDITOR) { entry ->

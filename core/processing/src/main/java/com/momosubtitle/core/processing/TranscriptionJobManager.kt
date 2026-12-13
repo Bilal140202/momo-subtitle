@@ -29,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -43,6 +44,8 @@ import java.util.concurrent.ConcurrentHashMap
  *    the run ends PARTIAL, resumable.
  *  - Model is opened once per job, closed in a finally block.
  */
+private const val PREPARE_TIMEOUT_MS = 120_000L
+
 class TranscriptionJobManager(
     private val appContext: Context,
     private val database: AppDatabase,
@@ -145,6 +148,21 @@ class TranscriptionJobManager(
         )
     }
 
+    /** One write for the translate stage: the label, the count and the fraction. */
+    private suspend fun publishTranslation(runId: String, done: Int, total: Int, stage: String) {
+        val run = database.runDao().get(runId) ?: return
+        database.runDao().update(
+            run.copy(
+                status = RunStatus.TRANSLATING.name,
+                stage = stage,
+                translatedSegments = done,
+                totalSegments = total,
+                progressFraction = if (total > 0) done.toFloat() / total.toFloat() else 0f,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
     private suspend fun runPipeline(runId: String) {
         try {
             val run0 = database.runDao().get(runId) ?: return
@@ -219,6 +237,7 @@ class TranscriptionJobManager(
 
             setStatus(runId, RunStatus.TRANSCRIBING, "Loading ${spec.displayName}")
             val engine = WhisperEngine()
+            var liveTranslator: Translator? = null
             try {
                 engine.open(modelFile.absolutePath)
                 val config = settings.current()
@@ -243,7 +262,6 @@ class TranscriptionJobManager(
                 // captions he is going to get.
                 val targetLanguage = run.targetLanguage
                 val wantsTranslation = CaptionLanguages.needsTranslation(targetLanguage)
-                var liveTranslator: Translator? = null
                 var liveSource: String? = null
                 var liveTranslationError: String? = null
 
@@ -257,8 +275,16 @@ class TranscriptionJobManager(
                     if (source.isNullOrBlank() || source == CaptionLanguages.AUTO) return
                     if (source == targetLanguage) return
                     try {
-                        val translator = liveTranslator ?: Translation.engine(appContext).also {
-                            it.prepare(source, targetLanguage)
+                        val translator = liveTranslator ?: withTimeout(PREPARE_TIMEOUT_MS) {
+                            val fresh = Translation.engine(appContext)
+                            setStatus(
+                                runId,
+                                RunStatus.TRANSCRIBING,
+                                "Preparing the ${CaptionLanguages.label(targetLanguage)} translator"
+                            )
+                            fresh.prepare(source, targetLanguage)
+                            fresh
+                        }.also {
                             liveTranslator = it
                             liveSource = source
                         }
@@ -276,6 +302,14 @@ class TranscriptionJobManager(
                             )
                             if (translated.isNotBlank()) {
                                 database.segmentDao().updateEnglish(row.id, translated)
+                            }
+                            database.runDao().get(runId)?.let { current ->
+                                database.runDao().update(
+                                    current.copy(
+                                        translatedSegments = database.segmentDao().translatedCount(runId),
+                                        totalSegments = database.segmentDao().countForRun(runId)
+                                    )
+                                )
                             }
                         }
                     } catch (ce: CancellationException) {
@@ -432,15 +466,19 @@ class TranscriptionJobManager(
         if (pending.isEmpty()) return
         // Only reachable for lines the per-chunk pass could not do.
 
-        setStatus(
-            runId,
-            RunStatus.TRANSLATING,
-            "Translating to ${CaptionLanguages.label(target)}"
-        )
-        val translator = Translation.engine(appContext)
+        val label = CaptionLanguages.label(target)
+        val totalLines = database.segmentDao().countForRun(runId)
+        var done = totalLines - pending.size
+        publishTranslation(runId, done, totalLines, "Translating to $label - $done of $totalLines")
+        // A dead engine must not look like a working one: opening and preparing it
+        // is bounded, so the run ends PARTIAL with a reason instead of sitting on
+        // a label forever.
+        val translator = withTimeout(PREPARE_TIMEOUT_MS) {
+            val fresh = Translation.engine(appContext)
+            fresh.prepare(source, target)
+            fresh
+        }
         try {
-            translator.prepare(source, target)
-            var done = 0
             for (segment in pending) {
                 currentCoroutineContext().ensureActive()
                 val translated = translator.translate(
@@ -450,11 +488,10 @@ class TranscriptionJobManager(
                 )
                 database.segmentDao().updateEnglish(segment.id, translated)
                 done++
-                if (done % 5 == 0) {
-                    setStatus(
-                        runId,
-                        RunStatus.TRANSLATING,
-                        "Translating — $done of ${pending.size}"
+                if (done % 5 == 0 || done == totalLines) {
+                    publishTranslation(
+                        runId, done, totalLines,
+                        "Translating to $label - $done of $totalLines"
                     )
                 }
             }

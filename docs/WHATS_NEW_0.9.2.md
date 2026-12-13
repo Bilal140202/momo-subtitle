@@ -1,22 +1,29 @@
 # Momo Subtitle 0.9.2
 
-**The progress screen tells the truth now.** The percentage, the bar, the
-"3/5" pill and the "3 done · 0 failed · 2 pending" line are all read from one
-counter, so they can no longer disagree with each other. Before, the first three
-came from the run record and the last came from the chunk records, and a moment
-where those two were written apart showed a screen contradicting itself.
+**The processing screen tells you what it is doing, how far along it is, and
+what to do next.** That is now the rule for this screen, not a patch on one
+label.
 
-**It moves while the audio is being extracted.** Extraction used to report its
-progress only in the small stage line, so the big number sat at 0% while the
-app was working. The number and the bar now follow extraction too, and the pill
-says "audio" instead of "0/0" until the first chunk exists.
+- **Every stage is named and lit while it runs**: Extract, Transcribe,
+  Translate, Build. There is no moment where the screen shows nothing.
+- **The count is in the work's own units**: chunks while transcribing, "line 24
+  of 49" while translating, percent while extracting. The percentage, the bar,
+  the pill and the counts all come from one counter, so they cannot disagree.
+- **Time left is measured on your phone**, from how fast the current stage is
+  actually going. For the first few seconds it says it is working it out instead
+  of showing a number that jumps.
+- **Translation happens as each chunk lands**, so the captions you read while
+  the job runs are the captions you are going to get, in the language you chose.
+  It used to run once, at the very end, which is why the list showed the spoken
+  language while the stage line claimed translation was on.
+- **The bar no longer draws a dot at the end when it is empty**, which read as a
+  full bar at 0%.
+- **When it finishes it tells you what to do**: read the captions, fix any line,
+  choose a style, export, with the button to do it.
+- **When something fails it says what failed, in plain words, and offers the
+  fix**: try the rest again, or open the models when the model is the problem. A
+  translator that cannot start now gives up within a bounded time and ends the
+  run partial, instead of sitting on a label forever.
 
-**The bar no longer draws a dot at the end when it is empty.** At 0% it drew a
-rounded cap at the far right of the track, which read as finished or as a stuck
-job. The bar is drawn by the app now: an empty track at zero, and a fill that
-grows from the left.
-
-**A failed chunk is counted once**, in the same place as the finished ones, so
-"1 failed" and the percentage always add up.
-
-The notification uses the same number as the screen.
+**Whisper's sound annotations are gone.** Lines that were only `*beep*` or
+`*music*` no longer appear; lines that mix one with speech keep the words.

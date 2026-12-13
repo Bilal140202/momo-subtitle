@@ -39,7 +39,10 @@ class ProcessingProgressTest {
         done: Int,
         failed: Int,
         extractFraction: Float,
-        stage: String
+        stage: String,
+        linesDone: Int = 0,
+        linesTotal: Int = 0,
+        error: String? = null
     ): String {
         val db = Graph.database
         val stamp = System.nanoTime()
@@ -69,11 +72,13 @@ class ProcessingProgressTest {
                     totalChunks = total,
                     doneChunks = done,
                     detectedLanguage = "ja",
-                    errorMessage = null,
+                    errorMessage = error,
                     createdAt = System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis(),
                     failedChunks = failed,
-                    progressFraction = extractFraction
+                    progressFraction = extractFraction,
+                    translatedSegments = linesDone,
+                    totalSegments = linesTotal
                 )
             )
             if (total > 0) {
@@ -167,6 +172,48 @@ class ProcessingProgressTest {
     fun buildStageShowsAFullBar() {
         val runId = seed("BUILDING", 5, 5, 0, 1f, "Rebuilding subtitle order")
         render(runId, "progress-build.png", listOf("100%", "5/5", "5 done \u00b7 0 failed \u00b7 0 pending"))
+    }
+
+    @Test
+    fun theTranslateStageCountsLinesNotChunks() {
+        val runId = seed("TRANSLATING", 5, 5, 0, 1f, "Translating to Hindi - 24 of 49", 24, 49)
+        render(
+            runId,
+            "progress-translate.png",
+            listOf("49%", "24/49 lines", "Translating line 24 of 49")
+        )
+    }
+
+    @Test
+    fun aFinishedRunSaysWhatToDoNext() {
+        val runId = seed("DONE", 5, 5, 0, 1f, "Complete - 49 captions", 49, 49)
+        render(
+            runId,
+            "progress-done.png",
+            listOf(
+                "100%",
+                "Ready. Read the captions, fix any line that is wrong, choose a style, then export.",
+                "Open Studio and fix any line"
+            )
+        )
+    }
+
+    @Test
+    fun aStoppedRunNamesTheReasonAndTheFix() {
+        val runId = seed(
+            "FAILED", 5, 0, 0, 0f, "Loading small-q5_1",
+            0, 0,
+            error = "Model small-q5_1 is not installed - download it in the Models tab first"
+        )
+        render(
+            runId,
+            "progress-failed.png",
+            listOf(
+                "Stopped",
+                "The small-q5_1 model is not on this phone yet. Download it once and this run can carry on.",
+                "Open the models"
+            )
+        )
     }
 
     private fun capture(name: String) {

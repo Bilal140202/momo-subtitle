@@ -25,15 +25,22 @@ data class RunProgress(
     val failed: Int,
     val running: Int,
     val pending: Int,
-    val fraction: Float
+    val fraction: Float,
+    /** Caption lines translated, for the translate stage. */
+    val linesDone: Int = 0,
+    /** Caption lines in the run. */
+    val linesTotal: Int = 0
 ) {
-    enum class Phase { QUEUED, EXTRACTING, CHUNKS, FINISHING, FINISHED }
+    enum class Phase { QUEUED, EXTRACTING, CHUNKS, TRANSLATING, FINISHING, FINISHED }
 
     /** 0..100, the same value the bar is drawn from. */
     val percent: Int get() = (fraction.coerceIn(0f, 1f) * 100f).roundToInt()
 
     /** True when there are chunk counts worth showing. */
     val hasChunks: Boolean get() = total > 0
+
+    /** True when the translate stage has counts worth showing. */
+    val hasLines: Boolean get() = phase == Phase.TRANSLATING && linesTotal > 0
 
     companion object {
         fun of(
@@ -42,11 +49,14 @@ data class RunProgress(
             done: Int,
             failed: Int,
             running: Int,
-            extractFraction: Float
+            extractFraction: Float,
+            linesDone: Int = 0,
+            linesTotal: Int = 0
         ): RunProgress {
             val phase = when (status) {
                 RunStatus.QUEUED -> Phase.QUEUED
                 RunStatus.EXTRACTING -> Phase.EXTRACTING
+                RunStatus.TRANSLATING -> Phase.TRANSLATING
                 RunStatus.BUILDING -> Phase.FINISHING
                 RunStatus.DONE -> Phase.FINISHED
                 else -> if (total > 0) Phase.CHUNKS else Phase.EXTRACTING
@@ -65,8 +75,13 @@ data class RunProgress(
                 Phase.CHUNKS ->
                     if (safeTotal > 0) safeDone.toFloat() / safeTotal.toFloat()
                     else extractFraction.coerceIn(0f, 1f)
+                Phase.TRANSLATING ->
+                    if (linesTotal > 0) linesDone.toFloat() / linesTotal.toFloat() else 0f
             }
-            return RunProgress(phase, safeTotal, safeDone, safeFailed, safeRunning, pending, fraction)
+            return RunProgress(
+                phase, safeTotal, safeDone, safeFailed, safeRunning, pending, fraction,
+                linesDone.coerceIn(0, max(0, linesTotal)), max(0, linesTotal)
+            )
         }
     }
 }

@@ -74,7 +74,12 @@ import kotlinx.coroutines.launch
  * service (works in background), failed chunk reasons, live caption preview.
  */
 @Composable
-fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -> Unit) {
+fun ProcessingScreen(
+    runId: String,
+    onBack: () -> Unit,
+    onOpenStudio: (String) -> Unit,
+    onOpenModels: () -> Unit = {}
+) {
     val db = Graph.database
     val run by db.runDao().observe(runId).collectAsState(initial = null)
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
@@ -153,13 +158,22 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
             done = r.doneChunks,
             failed = r.failedChunks,
             running = 0,
-            extractFraction = r.progressFraction
+            extractFraction = r.progressFraction,
+            linesDone = r.translatedSegments,
+            linesTotal = r.totalSegments
         )
         val animated by animateFloatAsState(
             targetValue = progress.fraction,
             animationSpec = tween(com.momosubtitle.core.ui.Motion.normal),
             label = "progress"
         )
+
+        // A measured rate for the stage in front of the user, so the time left is
+        // what this device is actually doing rather than a guess. It says it is
+        // still working it out until there is enough sample to mean anything.
+        val rate = remember(runId) { StageRate() }
+        rate.sample(progress.phase, progress.fraction, System.currentTimeMillis())
+        val secondsLeft = rate.secondsLeft(progress.fraction)
 
         // ---- Hero progress block ----
         Surface(
@@ -189,17 +203,70 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                     modifier = Modifier.fillMaxWidth().height(6.dp)
                 )
                 Spacer(Modifier.height(Spacing.md))
-                StageStepper(r.stage)
+                StageStepper(progress.phase, status)
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
-                    if (progress.hasChunks) {
-                        "${progress.done} of ${progress.total} chunks · ${r.modelId} · ${r.mode}"
-                    } else {
-                        "Preparing audio · ${r.modelId} · ${r.mode}"
-                    },
+                    stageDetail(progress, r.stage, r.modelId, r.mode),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (activeStatus) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        when {
+                            progress.phase == RunProgress.Phase.FINISHING ->
+                                "Almost done, putting the captions in order"
+                            secondsLeft == null -> "Working out how long this will take"
+                            secondsLeft <= 5 -> "A few seconds left"
+                            secondsLeft < 60 -> "About ${secondsLeft} seconds left"
+                            else -> "About ${(secondsLeft + 30) / 60} minutes left"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // ---- What happened, in plain words, with the action that fixes it ----
+        if (status == RunStatus.FAILED || status == RunStatus.PARTIAL || status == RunStatus.PAUSED) {
+            val reason = failureReason(status, r.errorMessage, r.stage, r.modelId)
+            val tone = if (status == RunStatus.PAUSED) WarnAmber else ErrRed
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = tone.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, tone.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.xs)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text(
+                        when (status) {
+                            RunStatus.PAUSED -> "Paused"
+                            RunStatus.PARTIAL -> "Finished, but not everything worked"
+                            else -> "Stopped"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = tone
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(reason.text, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        if (reason.needsModel) {
+                            Button(onClick = onOpenModels, shape = RoundedCornerShape(Radius.card)) {
+                                Text("Open the models")
+                            }
+                        } else {
+                            Button(
+                                onClick = { Graph.transcription.resume(context, runId) },
+                                shape = RoundedCornerShape(Radius.card)
+                            ) {
+                                Text(if (status == RunStatus.PAUSED) "Resume" else "Try the rest again")
+                            }
+                        }
+                        TextButton(onClick = onBack) { Text("Leave it for now") }
+                    }
+                }
             }
         }
 
@@ -232,6 +299,13 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
 
             if (status == RunStatus.DONE || status == RunStatus.PARTIAL) {
                 Spacer(Modifier.height(Spacing.lg))
+                // The run does not just stop at 100%: it says what to do next and
+                // puts the action under the sentence.
+                Text(
+                    "Ready. Read the captions, fix any line that is wrong, choose a style, then export.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(Spacing.sm))
                 Button(
                     onClick = { onOpenStudio(runId) },
                     shape = RoundedCornerShape(Radius.card),
@@ -352,35 +426,129 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
 
 /** Extract → Transcribe → Build stepper; highlighted from the live stage text. */
 @Composable
-private fun StageStepper(stage: String) {
-    val s = stage.lowercase()
-    val steps = listOf(
-        "Extract" to (s.contains("extract")),
-        "Transcribe" to (s.contains("whisper") || s.contains("transcrib") || s.contains("loading")),
-        "Build" to (s.contains("rebuild") || s.contains("complete"))
+private fun StageStepper(phase: RunProgress.Phase, status: RunStatus?) {
+    val order = listOf(
+        RunProgress.Phase.EXTRACTING to "Extract",
+        RunProgress.Phase.CHUNKS to "Transcribe",
+        RunProgress.Phase.TRANSLATING to "Translate",
+        RunProgress.Phase.FINISHING to "Build"
     )
+    val activeIndex = when (phase) {
+        RunProgress.Phase.QUEUED, RunProgress.Phase.EXTRACTING -> 0
+        RunProgress.Phase.CHUNKS -> 1
+        RunProgress.Phase.TRANSLATING -> 2
+        RunProgress.Phase.FINISHING -> 3
+        RunProgress.Phase.FINISHED -> order.size
+    }
+    val stopped = status == RunStatus.FAILED
     Row(verticalAlignment = Alignment.CenterVertically) {
-        steps.forEachIndexed { i, (label, active) ->
+        order.forEachIndexed { i, (_, label) ->
+            val done = i < activeIndex
+            val active = i == activeIndex
+            val colour = when {
+                stopped && active -> ErrRed
+                active -> MaterialTheme.colorScheme.primary
+                done -> OkGreen
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
             Box(
                 Modifier
-                    .size(8.dp)
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline,
-                        CircleShape
-                    )
+                    .size(if (active) 9.dp else 7.dp)
+                    .background(colour, CircleShape)
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (active) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = colour
             )
-            if (i != steps.lastIndex) {
-                Spacer(Modifier.width(10.dp))
-            }
+            if (i != order.lastIndex) Spacer(Modifier.width(10.dp))
         }
+    }
+}
+
+/** What the work is counted in, in the units of the work itself. */
+private fun stageDetail(progress: RunProgress, stage: String, modelId: String, mode: String): String =
+    when {
+        progress.phase == RunProgress.Phase.TRANSLATING && progress.linesTotal > 0 ->
+            "Translating line ${progress.linesDone} of ${progress.linesTotal} · $modelId"
+        progress.phase == RunProgress.Phase.TRANSLATING -> stage
+        progress.hasChunks -> "Chunk ${progress.done} of ${progress.total} · $modelId · $mode"
+        progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out · $modelId"
+        progress.phase == RunProgress.Phase.FINISHING -> "Putting the captions in order"
+        progress.phase == RunProgress.Phase.FINISHED -> "Done · $modelId · $mode"
+        else -> "Getting ready · $modelId · $mode"
+    }
+
+/** The plain reason a run stopped, and whether the fix is to get a model. */
+private class Reason(val text: String, val needsModel: Boolean = false)
+
+private fun failureReason(
+    status: RunStatus?,
+    error: String?,
+    stage: String,
+    modelId: String
+): Reason {
+    val e = (error ?: "").lowercase()
+    val st = stage.lowercase()
+    return when {
+        e.contains("not installed") || st.contains("not installed") ->
+            Reason(
+                "The $modelId model is not on this phone yet. Download it once and this run can carry on.",
+                needsModel = true
+            )
+        e.contains("out of memory") || e.contains("oom") ->
+            Reason(
+                "The phone ran out of memory on this model. A smaller model finishes on this device.",
+                needsModel = true
+            )
+        e.contains("translat") || st.contains("translat") ->
+            Reason(
+                "Translation could not start: ${error ?: "the translator did not open"}. " +
+                    "The captions are still here in the spoken language."
+            )
+        error.isNullOrBlank() && status == RunStatus.PARTIAL ->
+            Reason("Some chunks did not finish. The captions from the rest are ready.")
+        error.isNullOrBlank() -> Reason("The run stopped at: $stage")
+        else -> Reason(error)
+    }
+}
+
+/**
+ * Measures how fast the current stage is actually going, on this device, and
+ * turns that into a time left. Until there is a few seconds of sample it has no
+ * answer, and the screen says it is working it out rather than showing a number
+ * that jumps around.
+ */
+private class StageRate {
+    private var phase: RunProgress.Phase? = null
+    private var since = 0L
+    private var from = 0f
+    private var perSecond: Float? = null
+
+    fun sample(current: RunProgress.Phase, fraction: Float, now: Long) {
+        if (current != phase) {
+            phase = current
+            since = now
+            from = fraction
+            perSecond = null
+            return
+        }
+        val seconds = (now - since) / 1000f
+        val moved = fraction - from
+        if (seconds >= 3f && moved > 0f) perSecond = moved / seconds
+        if (seconds >= 20f) {
+            since = now
+            from = fraction
+        }
+    }
+
+    fun secondsLeft(fraction: Float): Int? {
+        val rate = perSecond ?: return null
+        if (rate <= 0f) return null
+        val remaining = (1f - fraction).coerceAtLeast(0f) / rate
+        return remaining.coerceAtMost(6 * 3600f).toInt()
     }
 }
 
@@ -430,6 +598,7 @@ private fun StatusChip(status: RunStatus?, progress: RunProgress) {
         RunStatus.PAUSED -> "Paused" to WarnAmber
         else ->
             when {
+                progress.hasLines -> "${progress.linesDone}/${progress.linesTotal} lines" to Aqua
                 progress.hasChunks -> "${progress.done}/${progress.total}" to Aqua
                 progress.phase == RunProgress.Phase.EXTRACTING -> "audio" to Aqua
                 else -> "Queued" to InfoBlue

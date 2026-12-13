@@ -51,7 +51,11 @@ data class TranscriptionRunEntity(
     /** Chunks that ended in an error and will not be retried unless the run resumes. */
     @ColumnInfo(defaultValue = "0") val failedChunks: Int = 0,
     /** Audio extraction's own progress, 0..1, so the screen moves before any chunk exists. */
-    @ColumnInfo(defaultValue = "0") val progressFraction: Float = 0f
+    @ColumnInfo(defaultValue = "0") val progressFraction: Float = 0f,
+    /** Caption lines translated so far, so the translate stage has its own counter. */
+    @ColumnInfo(defaultValue = "0") val translatedSegments: Int = 0,
+    /** Caption lines in the run, the denominator for that counter. */
+    @ColumnInfo(defaultValue = "0") val totalSegments: Int = 0
 )
 
 @Entity(tableName = "chunks", indices = [Index("runId")])
@@ -189,7 +193,7 @@ interface SegmentDao {
         ChunkEntity::class,
         SegmentEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -225,9 +229,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the translate stage's own counter. Existing runs report zero of zero. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE runs ADD COLUMN translatedSegments INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE runs ADD COLUMN totalSegments INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "momo-subtitle.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build()
     }
