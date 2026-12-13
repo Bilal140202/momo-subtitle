@@ -1,6 +1,7 @@
 package com.momosubtitle.app
 
 import android.Manifest
+import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -21,11 +22,12 @@ import java.io.File
  * The export with the app out of the way.
  *
  * This test is itself the proof of survival: the instrumentation runs inside the
- * app's process, so if leaving the app killed the process, the test would die
- * rather than fail. It starts a real burn, sends the app home, swipes the task
- * away, and then captures the notification shade while the render is still
- * running and again once the file is done. The percentages it prints come from
- * the same state object the screen and the notification read.
+ * app's process, so if swiping the task away killed the process, the test would
+ * die rather than fail. It starts a real burn, sends the app home, swipes the
+ * task out of recents, checks from the system's own recents dump that the task
+ * is really gone, then samples the percentage after that and captures the
+ * notification shade while the render is still going. When it finishes it reads
+ * the finished notification, fires its Play action, and captures what opened.
  */
 @RunWith(AndroidJUnit4::class)
 class ExportBackgroundTest {
@@ -70,39 +72,46 @@ class ExportBackgroundTest {
         )
 
         waitFor("the burn to start", 30_000) { ExportJob.state.value.running }
-        val firstPercent = ExportJob.state.value.percent
+        val percentAtStart = ExportJob.state.value.percent
+        val taskBefore = taskInRecents()
 
-        // Out of the app, the way a user leaves it.
         shell("input keyevent KEYCODE_HOME")
         Thread.sleep(1_500)
         capture(outDir, "background-home.png")
 
-        // And the task swiped away. If this killed the process the test would
-        // stop here instead of failing, which is the point.
+        // Swipe the task out of recents, then ask the system whether it is gone.
         shell("input keyevent KEYCODE_APP_SWITCH")
-        Thread.sleep(1_200)
+        Thread.sleep(1_500)
         val (w, h) = screenSize()
         shell("input swipe ${w / 2} ${h * 3 / 4} ${w / 2} 40 180")
-        Thread.sleep(1_200)
-        capture(outDir, "background-swiped-away.png")
+        Thread.sleep(1_500)
+        var taskRemoved = !taskInRecents()
+        if (!taskRemoved) {
+            // A different card position on some builds: try the other way up.
+            shell("input swipe ${w / 2} ${h / 2} ${w / 2} ${h} 200")
+            Thread.sleep(1_500)
+            taskRemoved = !taskInRecents()
+        }
+        capture(outDir, "background-task-removed.png")
 
-        val seen = LinkedHashSet<Int>()
+        // Every sample from here on is taken with the task gone.
+        val afterRemoval = LinkedHashSet<Int>()
         var sawTimeLeft = false
-        val deadline = System.currentTimeMillis() + 60_000
-        while (System.currentTimeMillis() < deadline && !ExportJob.state.value.savedName.let { it != null }) {
+        val sampleUntil = System.currentTimeMillis() + 25_000
+        while (System.currentTimeMillis() < sampleUntil && ExportJob.state.value.savedName == null) {
             val state = ExportJob.state.value
             if (state.running) {
-                seen += state.percent
+                afterRemoval += state.percent
                 if (state.detail?.contains("left") == true) sawTimeLeft = true
+                if (afterRemoval.size >= 4 && sawTimeLeft) break
             }
             Thread.sleep(200)
         }
 
-        // The shade, opened from the shell, with the render still going if it can be.
         shell("cmd statusbar expand-notifications")
-        Thread.sleep(1_000)
+        Thread.sleep(1_200)
         capture(outDir, "notification-running.png")
-        val runningShade = shell("dumpsys notification --noredact")
+        val runningShade = shadeDump()
         shell("cmd statusbar collapse")
         Thread.sleep(500)
 
@@ -110,33 +119,64 @@ class ExportBackgroundTest {
         val finished = ExportJob.state.value
 
         shell("cmd statusbar expand-notifications")
-        Thread.sleep(1_000)
+        Thread.sleep(1_200)
         capture(outDir, "notification-done.png")
-        val doneShade = shell("dumpsys notification --noredact")
+        val doneShade = shadeDump()
         shell("cmd statusbar collapse")
+        Thread.sleep(500)
+
+        // Fire the Play action the finished notification actually carries.
+        val done = notificationManager().activeNotifications
+            .firstOrNull { it.id == 43 }
+        val playTitle = done?.notification?.actions?.firstOrNull()?.title?.toString()
+        var playOpened = false
+        var foreground = ""
+        if (done != null) {
+            done.notification.actions.firstOrNull()?.actionIntent?.send()
+            Thread.sleep(4_000)
+            capture(outDir, "play-opened.png")
+            foreground = shell("dumpsys activity activities")
+                .lines()
+                .firstOrNull { it.contains("mResumedActivity") }
+                .orEmpty()
+                .trim()
+            playOpened = foreground.isNotEmpty() && !foreground.contains("com.momosubtitle")
+        }
 
         File(outDir, "background-result.txt").writeText(
             buildString {
-                appendLine("percent at start: $firstPercent")
-                appendLine("percentages seen after leaving the app: ${seen.joinToString(", ")}")
-                appendLine("time left shown while away: $sawTimeLeft")
+                appendLine("task in recents before: $taskBefore")
+                appendLine("task removed by the swipe: $taskRemoved")
+                appendLine("percent at start: $percentAtStart")
+                appendLine("percentages after removal: ${afterRemoval.joinToString(", ")}")
+                appendLine("time left shown after removal: $sawTimeLeft")
                 appendLine("saved: ${finished.savedName}")
                 appendLine("bytes: ${destination.length()}")
-                appendLine("running notification mentioned percent: ${runningShade.contains("%")}")
-                appendLine("done notification mentioned play: ${doneShade.contains("Play")}")
-                appendLine("done notification lines:")
+                appendLine("running notification mentioned a percent: ${runningShade.contains("%")}")
+                appendLine("finished notification action: $playTitle")
+                appendLine("foreground after Play: $foreground")
+                appendLine("play opened something other than Momo: $playOpened")
+                appendLine("finished notification dump:")
                 doneShade.lines()
-                    .filter { it.contains("export", true) || it.contains("Saved") || it.contains("Play") }
-                    .take(20)
-                    .forEach { appendLine("  $it") }
+                    .filter { it.contains("Saved") || it.contains("Play") || it.contains("momo") }
+                    .take(15)
+                    .forEach { appendLine("  ${it.trim()}") }
             }
         )
 
-        assertTrue("the percentage should have been reported on screen, saw $seen", seen.isNotEmpty())
-        assertTrue("the render should keep reporting with the app gone, saw $seen", seen.size >= 2)
+        assertTrue("the task should be out of recents for this to prove anything", taskRemoved)
+        assertTrue("the render should keep reporting after the task is gone, saw $afterRemoval", afterRemoval.size >= 2)
         assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
-        assertTrue("the finished notification should offer Play", doneShade.contains("Play"))
+        assertTrue("the finished notification should offer Play, saw $playTitle", playTitle == "Play")
     }
+
+    private fun notificationManager(): NotificationManager =
+        target.getSystemService(NotificationManager::class.java)
+
+    private fun taskInRecents(): Boolean =
+        shell("dumpsys activity recents").contains(target.packageName)
+
+    private fun shadeDump(): String = shell("dumpsys notification --noredact")
 
     private fun waitFor(what: String, timeoutMs: Long, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
