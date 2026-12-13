@@ -134,7 +134,10 @@ class HomePosterTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        // 60 s, not 30: on a plain AVD with no hardware acceleration the poster
+        // extraction and the first composition can together take longer than
+        // half a minute, and a timeout there reads as a missing fallback.
+        compose.waitUntil(timeoutMillis = 60_000) {
             compose.onAllNodesWithContentDescription("No poster frame yet")
                 .fetchSemanticsNodes().isNotEmpty()
         }
