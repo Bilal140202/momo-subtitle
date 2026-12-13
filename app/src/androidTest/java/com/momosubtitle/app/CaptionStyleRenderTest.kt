@@ -37,12 +37,12 @@ class CaptionStyleRenderTest {
     /** Pixels that differ between two frames, as a fraction of the frame. */
     private fun difference(a: Bitmap, b: Bitmap): Double {
         var changed = 0
-        for (y in 0 until height step 2) {
-            for (x in 0 until width step 2) {
+        for (y in 0 until height) {
+            for (x in 0 until width) {
                 if (a.getPixel(x, y) != b.getPixel(x, y)) changed++
             }
         }
-        return changed.toDouble() / ((height / 2) * (width / 2)).toDouble()
+        return changed.toDouble() / (height * width).toDouble()
     }
 
     private fun assertChanges(name: String, a: CaptionStyle, b: CaptionStyle) {
@@ -70,10 +70,14 @@ class CaptionStyleRenderTest {
         assertChanges("outline-on", base.copy(outlineOn = false), base.copy(outlineOn = true))
         assertChanges("outline-width", base.copy(outlineWidthFraction = 0.02f), base.copy(outlineWidthFraction = 0.25f))
         assertChanges("shadow", base.copy(shadowOn = false), base.copy(shadowOn = true))
-        assertChanges("box-on", base.copy(boxOn = false), base.copy(boxOn = true))
-        assertChanges("box-alpha", base.copy(boxAlpha = 40), base.copy(boxAlpha = 255))
-        assertChanges("box-corner", base.copy(boxCornerFraction = 0f), base.copy(boxCornerFraction = 1f))
-        assertChanges("box-colour", base, base.copy(boxColor = 0xFF4C8DFF.toInt(), boxAlpha = 255))
+        // The box controls have to be exercised with the box actually on and in a
+        // colour that shows: the default box is black on a black frame, so testing
+        // them against it proves nothing about whether they work.
+        val boxed = base.copy(boxOn = true, boxAlpha = 255, boxColor = 0xFF4C8DFF.toInt())
+        assertChanges("box-on", base.copy(boxOn = false), boxed)
+        assertChanges("box-alpha", boxed.copy(boxAlpha = 40), boxed.copy(boxAlpha = 255))
+        assertChanges("box-corner", boxed.copy(boxCornerFraction = 0f), boxed.copy(boxCornerFraction = 1f))
+        assertChanges("box-colour", boxed, boxed.copy(boxColor = 0xFFFFD400.toInt()))
         assertChanges("position", base.copy(position = CaptionPosition.TOP), base.copy(position = CaptionPosition.BOTTOM))
         assertChanges("offset", base.copy(offsetYFraction = -0.4f), base.copy(offsetYFraction = 0.4f))
         assertChanges("align", base.copy(align = CaptionAlign.LEFT), base.copy(align = CaptionAlign.RIGHT))
