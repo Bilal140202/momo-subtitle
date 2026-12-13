@@ -126,5 +126,18 @@ class EditorExportTest {
         File(outDir, "editor-export.png").outputStream().use {
             shot.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+        captureScreen(outDir, "studio-export.png")
+    }
+
+    /** The whole phone screen, at the size a person sees, for the design record. */
+    private fun captureScreen(dir: File, name: String) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        Thread.sleep(700)
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
