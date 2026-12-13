@@ -123,7 +123,12 @@ class M2m100Translator(private val context: Context) : Translator {
         var best = M2m100Models.EOS
         var bestScore = Float.NEGATIVE_INFINITY
         for (id in row.indices) {
-            if (id <= M2m100Models.UNK || id >= 128000) continue
+            // End of sequence must stay reachable. Masking everything at or
+            // below <unk> also masked EOS, and the model then had no way to
+            // stop: it filled the token budget repeating the last clause.
+            if (id == M2m100Models.BOS || id == M2m100Models.PAD ||
+                id == M2m100Models.UNK || id >= 128000
+            ) continue
             val score = row[id]
             if (score > bestScore) {
                 bestScore = score
