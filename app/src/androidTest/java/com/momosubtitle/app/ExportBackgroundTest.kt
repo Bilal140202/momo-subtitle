@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -161,7 +162,14 @@ class ExportBackgroundTest {
         var exportedUri: Uri = Uri.EMPTY
         var foreground = ""
         val playAction = done?.notification?.actions?.firstOrNull()
-        exportedUri = playAction?.actionIntent?.data ?: Uri.EMPTY
+        // The URI the notification carries is the provider URI for the exported
+        // file; a PendingIntent does not hand back its Intent, so the test builds
+        // the same URI from the same file through the same provider.
+        exportedUri = FileProvider.getUriForFile(
+            target,
+            "${target.packageName}.files",
+            destination
+        )
         val playTitle = playAction?.title?.toString()
         if (done != null) {
             done.notification.actions.firstOrNull()?.actionIntent?.send()
