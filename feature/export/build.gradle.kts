@@ -30,6 +30,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:render"))
+    implementation(project(":core:processing"))
     implementation(project(":core:subtitles"))
     implementation(project(":core:ui"))
 
