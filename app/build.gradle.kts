@@ -26,6 +26,12 @@ android {
                 storePassword = momoKeystoreProps.getProperty("storePassword")
                 keyAlias = momoKeystoreProps.getProperty("keyAlias")
                 keyPassword = momoKeystoreProps.getProperty("keyPassword")
+                // v1 alongside v2 and v3: some OEM installers reject a package
+                // that has no JAR signature at all and report "package appears to
+                // be invalid", which is what one phone did with 0.9.0.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }

@@ -36,7 +36,11 @@ object CaptionRenderer {
             frameHeight.coerceAtLeast(2),
             Bitmap.Config.ARGB_8888
         )
-        if (text.isBlank()) return bitmap
+        // The style's own rules are applied here, not left to the caller: a
+        // control that only works when someone remembers to call a helper is a
+        // control that does nothing.
+        val drawn = if (style.uppercase) text.uppercase() else text
+        if (drawn.isBlank()) return bitmap
 
         val fraction = style.fontSizeFraction
             .coerceIn(CaptionStyle.MIN_FONT_FRACTION, CaptionStyle.MAX_FONT_FRACTION)
@@ -65,7 +69,7 @@ object CaptionRenderer {
             CaptionAlign.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE
         }
         val layout = StaticLayout.Builder
-            .obtain(text, 0, text.length, paint, maxWidth)
+            .obtain(drawn, 0, drawn.length, paint, maxWidth)
             .setAlignment(alignment)
             .setIncludePad(false)
             .setLineSpacing(0f, style.lineSpacing.coerceIn(
