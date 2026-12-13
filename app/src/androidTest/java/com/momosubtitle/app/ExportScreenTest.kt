@@ -57,18 +57,38 @@ class ExportScreenTest {
     @Test
     fun aRealBurnMovesThePercentageAndShowsTheTimeLeft() {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
-        val clip = File(target.filesDir, "export-clip.mp4")
-        instrumentation.context.assets.open("sample.mp4").use { input ->
-            clip.outputStream().use { input.copyTo(it) }
+        // Four seconds of video burns in about two, which is too short to watch a
+        // percentage move or a time left appear. The harness pushes a longer clip
+        // and the test uses it when it is there.
+        val long = File(target.filesDir, "long-clip.mp4")
+        val clip = if (long.exists() && long.length() > 0) {
+            long
+        } else {
+            File(target.filesDir, "export-clip.mp4").also { dest ->
+                instrumentation.context.assets.open("sample.mp4").use { input ->
+                    dest.outputStream().use { input.copyTo(it) }
+                }
+            }
         }
+        val longClip = clip == long
         val destination = File(target.filesDir, "export-result.mp4")
         destination.delete()
 
-        val cues = listOf(
-            Cue(0, 1_200, listOf("So the first thing I want to ask about")),
-            Cue(1_200, 2_600, listOf("is the winter launch, and how close it was.")),
-            Cue(2_600, 4_000, listOf("We moved it twice and the team still shipped."))
-        )
+        val cues = if (longClip) {
+            (0 until 13).map { i ->
+                Cue(
+                    i * 3_000L,
+                    i * 3_000L + 2_600,
+                    listOf("Line ${i + 1}: the winter launch moved twice and the team still shipped.")
+                )
+            }
+        } else {
+            listOf(
+                Cue(0, 1_200, listOf("So the first thing I want to ask about")),
+                Cue(1_200, 2_600, listOf("is the winter launch, and how close it was.")),
+                Cue(2_600, 4_000, listOf("We moved it twice and the team still shipped."))
+            )
+        }
 
         compose.setContent {
             MomoSubtitleTheme(darkTheme = true) {
@@ -77,7 +97,7 @@ class ExportScreenTest {
                         projectName = "export-clip.mp4",
                         mediaUri = Uri.fromFile(clip).toString(),
                         cues = cues,
-                        durationMs = 4_000,
+                        durationMs = if (longClip) 40_000 else 4_000,
                         onBack = {},
                         destinationOverride = Uri.fromFile(destination)
                     )

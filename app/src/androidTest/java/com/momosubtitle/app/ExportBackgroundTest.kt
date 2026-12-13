@@ -48,18 +48,37 @@ class ExportBackgroundTest {
     @Test
     fun theBurnKeepsRunningWithTheAppSwipedAway() {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
-        val clip = File(target.filesDir, "background-clip.mp4")
-        instrumentation.context.assets.open("sample.mp4").use { input ->
-            clip.outputStream().use { input.copyTo(it) }
+        // The bundled sample is four seconds long, which burns in about two: too
+        // short to show a percentage moving or a time left appearing. The harness
+        // pushes a forty second clip, and the test uses it when it is there.
+        val long = File(target.filesDir, "long-clip.mp4")
+        val clip = if (long.exists() && long.length() > 0) {
+            long
+        } else {
+            File(target.filesDir, "background-clip.mp4").also { dest ->
+                instrumentation.context.assets.open("sample.mp4").use { input ->
+                    dest.outputStream().use { input.copyTo(it) }
+                }
+            }
         }
         val destination = File(target.filesDir, "background-result.mp4")
         destination.delete()
 
-        val cues = listOf(
-            ExportCue(0, 1_200, listOf("So the first thing I want to ask about")),
-            ExportCue(1_200, 2_600, listOf("is the winter launch, and how close it was.")),
-            ExportCue(2_600, 4_000, listOf("We moved it twice and the team still shipped."))
-        )
+        val cues = if (clip == long) {
+            (0 until 13).map { i ->
+                ExportCue(
+                    i * 3_000L,
+                    i * 3_000L + 2_600,
+                    listOf("Line ${i + 1}: the winter launch moved twice and the team still shipped.")
+                )
+            }
+        } else {
+            listOf(
+                ExportCue(0, 1_200, listOf("So the first thing I want to ask about")),
+                ExportCue(1_200, 2_600, listOf("is the winter launch, and how close it was.")),
+                ExportCue(2_600, 4_000, listOf("We moved it twice and the team still shipped."))
+            )
+        }
 
         ExportService.start(
             target,
