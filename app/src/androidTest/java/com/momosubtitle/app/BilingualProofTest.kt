@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -89,6 +92,14 @@ class BilingualProofTest {
         }
         val segments = runBlocking { Graph.database.segmentDao().forRun(runId) }
         compose.waitForIdle()
+        // Scroll the caption list into view: the completion card fills the top of
+        // the screen, and the thing being proved is the captions themselves.
+        runCatching {
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.waitForIdle()
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
         Thread.sleep(1_200)
         capture(outDir, frame)
         File(outDir, "${frame.dropLast(4)}.txt").writeText(
