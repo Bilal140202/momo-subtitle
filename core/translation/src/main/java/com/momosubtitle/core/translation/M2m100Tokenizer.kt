@@ -94,7 +94,7 @@ class M2m100Tokenizer(vocabFile: File, mergesFile: File) {
     fun decode(ids: List<Int>): String {
         val sb = StringBuilder()
         for (id in ids) {
-            if (id <= M2m100Models.UNK || id >= pieces.size) continue
+            if (id <= M2m100Models.UNK || id >= 128000 || id >= pieces.size) continue
             sb.append(pieces[id])
         }
         return sb.toString().replace('\u2581', ' ').trim()

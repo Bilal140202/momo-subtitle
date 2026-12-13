@@ -27,11 +27,23 @@ class TranslationModelStore(private val context: Context) {
         }
 
     suspend fun ensure(direction: TranslationDirection, onProgress: (Float) -> Unit = {}) =
+        ensureBundle(direction.files, dirFor(direction), onProgress)
+
+    /**
+     * The same fetch, size check and SHA-256 check for a set of files that is
+     * not a language pair — M2M100 is one model for every pair, so it has no
+     * direction to be keyed by.
+     */
+    suspend fun ensureBundle(
+        files: List<ModelFile>,
+        dir: File,
+        onProgress: (Float) -> Unit = {}
+    ) =
         withContext(Dispatchers.IO) {
-            val dir = dirFor(direction).apply { mkdirs() }
-            val total = direction.bytes.toFloat().coerceAtLeast(1f)
+            dir.mkdirs()
+            val total = files.sumOf { it.bytes }.toFloat().coerceAtLeast(1f)
             var doneBytes = 0L
-            for (file in direction.files) {
+            for (file in files) {
                 val target = File(dir, file.name)
                 if (!(target.exists() && target.length() == file.bytes && sha256(target) == file.sha256)) {
                     download(file, target)

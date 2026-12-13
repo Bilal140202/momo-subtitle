@@ -150,16 +150,41 @@ class TranslationUnavailableException(message: String, cause: Throwable? = null)
 object Translation {
 
     /**
-     * One engine, chosen once: ML Kit where Google Play services is present
-     * (small downloads, better quality), OPUS-MT where it is not (self-contained,
-     * fetched from our own release). Both implement the same contract, so the
-     * pipeline, the editor and the exporter never learn which one ran.
+     * The engine for this phone.
+     *
+     * M2M100 first: it translates straight from the spoken language to the one
+     * the viewer picked, and the English hop it replaces is what invented place
+     * names. It needs about 1.4 GB resident, so a phone without the memory gets
+     * ML Kit where Play services is present and the OPUS hop where it is not.
+     * Whatever runs, the app says which one it got and why, because a phone
+     * quietly producing worse Hindi is worse than saying so.
      */
-    fun engine(context: Context): Translator = when {
-        PlayServices.isAvailable(context) -> MlKitTranslator(context.applicationContext)
-        OPUS_ENABLED -> MarianOnnxTranslator(context.applicationContext)
-        else -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
+    fun engine(context: Context): Translator = when (val choice = choice(context)) {
+        Engine.M2M100 -> M2m100Translator(context.applicationContext)
+        Engine.MLKIT -> MlKitTranslator(context.applicationContext)
+        Engine.OPUS -> MarianOnnxTranslator(context.applicationContext)
+        Engine.NONE -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
     }
+
+    enum class Engine { M2M100, MLKIT, OPUS, NONE }
+
+    /** Which engine [engine] would pick, without loading anything. */
+    fun choice(context: Context): Engine {
+        val hasMemory = MemoryBudget.totalRamBytes(context) >= M2M100_MIN_TOTAL_RAM
+        return when {
+            hasMemory -> Engine.M2M100
+            PlayServices.isAvailable(context) -> Engine.MLKIT
+            OPUS_ENABLED -> Engine.OPUS
+            else -> Engine.NONE
+        }
+    }
+
+    /**
+     * 4 GB of total RAM. M2M100 peaks around 1.4 GB resident, and a phone that
+     * nominally has 3 GB does not leave that much to one app. This is the number
+     * to revisit with a real device, not a guess to defend.
+     */
+    private const val M2M100_MIN_TOTAL_RAM = 4_000_000_000L
 
     /**
      * The OPUS-MT engine: ONNX Runtime, int8 Marian models fetched from our own
@@ -174,17 +199,49 @@ object Translation {
             "Captions stay in the spoken language."
 
     /** For tests and diagnostics only. */
-    fun engineName(context: Context): String =
-        if (PlayServices.isAvailable(context)) "mlkit" else "opus-mt"
+    fun engineName(context: Context): String = when (choice(context)) {
+        Engine.M2M100 -> "m2m100"
+        Engine.MLKIT -> "mlkit"
+        Engine.OPUS -> "opus-mt"
+        Engine.NONE -> "none"
+    }
+
+    /** One plain sentence for the person using the app. */
+    fun engineReason(context: Context): String = when (choice(context)) {
+        Engine.M2M100 ->
+            "Translating directly between languages with the full model, which keeps names and places intact."
+        Engine.MLKIT ->
+            "This phone does not have the memory for the full model, so captions use Google's translator instead."
+        Engine.OPUS ->
+            "This phone has no Google Play services, so captions use the offline translator, which goes through English."
+        Engine.NONE ->
+            NO_OPUS_MESSAGE
+    }
 
     /**
-     * The caption languages this phone can produce. ML Kit covers about sixty;
-     * the OPUS-MT fallback only ships the pairs published on our release, so the
-     * picker offers what will actually work rather than failing later.
+     * The caption languages this phone can produce, so the picker offers what
+     * will actually work rather than failing after the video is transcribed.
+     * M2M100 is the one that decides in practice: Telugu, Maltese and Esperanto
+     * are in the design list but are not M2M100 languages, so they drop out
+     * here instead of producing an empty caption later.
      */
-    fun supportedTargets(context: Context): List<CaptionLanguage> = when {
-        PlayServices.isAvailable(context) -> CaptionLanguages.targets
-        OPUS_ENABLED -> TranslationModels.captionLanguages()
-        else -> CaptionLanguages.targets.filter { it.code == CaptionLanguages.NONE }
+    fun supportedTargets(context: Context): List<CaptionLanguage> = when (choice(context)) {
+        Engine.M2M100 -> CaptionLanguages.targets.filter {
+            it.code == CaptionLanguages.NONE || M2m100Models.languageId(it.code) != null
+        }
+        Engine.MLKIT -> CaptionLanguages.targets
+        Engine.OPUS -> TranslationModels.captionLanguages()
+        Engine.NONE -> CaptionLanguages.targets.filter { it.code == CaptionLanguages.NONE }
+    }
+}
+
+/** How much memory the phone has, for the engine choice above. */
+internal object MemoryBudget {
+    fun totalRamBytes(context: Context): Long {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            ?: return 0L
+        val info = android.app.ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        return info.totalMem
     }
 }
