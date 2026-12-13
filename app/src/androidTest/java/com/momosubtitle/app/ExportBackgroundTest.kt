@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.app.service.ExportService
@@ -80,6 +81,11 @@ class ExportBackgroundTest {
             )
         }
 
+        // A real task in recents, so "swiped away" means something. Without it
+        // the recents dump has nothing to remove and the proof is vacuous.
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        Thread.sleep(2_000)
+
         ExportService.start(
             target,
             ExportRequest(
@@ -112,6 +118,7 @@ class ExportBackgroundTest {
             taskRemoved = !taskInRecents()
         }
         capture(outDir, "background-task-removed.png")
+        runCatching { scenario.close() }
 
         // Every sample from here on is taken with the task gone.
         val afterRemoval = LinkedHashSet<Int>()
