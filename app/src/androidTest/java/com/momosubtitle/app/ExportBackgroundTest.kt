@@ -159,6 +159,7 @@ class ExportBackgroundTest {
         var playOpened = false
         var chooserExcerpt = ""
         var playbackRoute = "none"
+        var playerUsed = "none"
         var exportedUri: Uri = Uri.EMPTY
         var foreground = ""
         val playAction = done?.notification?.actions?.firstOrNull()
@@ -192,16 +193,26 @@ class ExportBackgroundTest {
                 val view = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(exportedUri, "video/mp4")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                val resolved = target.packageManager
-                    .resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)
-                if (resolved != null) {
-                    view.component = ComponentName(
-                        resolved.activityInfo.packageName,
-                        resolved.activityInfo.name
-                    )
+                // Momo declares an ACTION_VIEW filter for video/*, so resolving
+                // the default lands back in our own import screen. Pick a player
+                // that is not us: that is the app a user would choose anyway.
+                val candidates = target.packageManager
+                    .queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
+                    .map { it.activityInfo }
+                    .filter { it.packageName != target.packageName }
+                val player = candidates.firstOrNull {
+                    val name = (it.packageName + it.name).lowercase()
+                    name.contains("gallery") || name.contains("movie") || name.contains("video") ||
+                        name.contains("photos")
+                } ?: candidates.firstOrNull()
+                if (player != null) {
+                    view.component = ComponentName(player.packageName, player.name)
+                    playerUsed = "${player.packageName}/${player.name}"
                     runCatching { target.startActivity(view) }
-                    Thread.sleep(5_000)
+                    Thread.sleep(6_000)
                     capture(outDir, "video-playing.png")
+                } else {
+                    playerUsed = "no player other than Momo"
                 }
             } else {
                 playbackRoute = "through the chooser"
@@ -228,6 +239,7 @@ class ExportBackgroundTest {
                 appendLine("foreground after Play: $foreground")
                 appendLine("play opened something other than Momo: $playOpened")
                 appendLine("playback route: $playbackRoute")
+                appendLine("player used: $playerUsed")
                 appendLine("exported uri: $exportedUri")
                 appendLine("chooser dump: $chooserExcerpt")
                 appendLine("finished notification dump:")
