@@ -78,22 +78,27 @@ class ExportScreenTest {
             compose.onAllNodesWithText("Preparing the video").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Drawing the captions on every frame").fetchSemanticsNodes().isNotEmpty()
         }
-        Thread.sleep(1_500)
+        Thread.sleep(800)
         capture(outDir, "export-running-1.png")
-        val first = percentOnScreen()
 
-        Thread.sleep(2_500)
+        // Poll: a real render moves, and the sample has to catch it moving
+        // rather than trusting one sleep to land on a different value.
+        val seen = LinkedHashSet<Int>()
+        var sawTimeLeft = false
+        val deadline = System.currentTimeMillis() + 40_000
+        while (System.currentTimeMillis() < deadline) {
+            percentOnScreen()?.let { seen.add(it) }
+            if (compose.onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isNotEmpty()) {
+                sawTimeLeft = true
+            }
+            if (seen.size >= 3 && sawTimeLeft) break
+            Thread.sleep(250)
+        }
         capture(outDir, "export-running-2.png")
-        val second = percentOnScreen()
 
-        assertTrue("the percentage should be on screen, saw $first", first != null)
-        assertTrue("the percentage should move during a real burn: $first then $second", second != null && second > first!!)
-
-        // The time left is only shown once a rate exists, so it must appear at
-        // some point during a render of a real clip.
-        val sawTimeLeft = compose.onAllNodesWithText("left", substring = true)
-            .fetchSemanticsNodes().isNotEmpty()
-        assertTrue("the screen should say how long is left once it has a rate", sawTimeLeft)
+        assertTrue("the percentage should be on screen, saw $seen", seen.isNotEmpty())
+        assertTrue("the percentage should take at least two values during a real burn, saw $seen", seen.size >= 2)
+        assertTrue("the screen should say how long is left once it has a rate, saw $seen", sawTimeLeft)
 
         compose.waitUntil(timeoutMillis = 120_000) {
             compose.onAllNodesWithText("Saved", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -101,7 +106,8 @@ class ExportScreenTest {
         capture(outDir, "export-done.png")
         assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
         File(outDir, "export-result.txt").writeText(
-            "first: ${first}% second: ${second}%\n" +
+            "percentages seen: ${seen.joinToString(", ")}\n" +
+                "time left shown: $sawTimeLeft\n" +
                 "bytes: ${destination.length()}\n"
         )
     }

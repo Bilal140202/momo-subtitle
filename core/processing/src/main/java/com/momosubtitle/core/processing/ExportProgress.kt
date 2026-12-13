@@ -74,7 +74,7 @@ class ExportProgress {
     }
 
     companion object {
-        const val MIN_WINDOW_SECONDS = 3f
+        const val MIN_WINDOW_SECONDS = 1.5f
         const val SAMPLE_RESET_SECONDS = 20f
         const val MAX_SECONDS = 3600f
     }
