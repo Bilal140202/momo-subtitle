@@ -210,15 +210,14 @@ class ExportService : Service() {
      */
     private fun promote(percent: Int, stage: ExportStage, detail: String?) {
         ExportJob.progress(stage, percent, detail)
-        // The shade gives a notification one short line: the number and the time
-        // left are what a glance needs, and the stage rides along as the subtext
-        // rather than pushing both of them off the end of the line.
+        // One short line, two facts: the number and the time left. The stage stays
+        // on the screen, because a subtext collapses the notification into a single
+        // row and the number then gets cut off by the file name next to it.
         val text = listOfNotNull("$percent%", detail).joinToString(" · ")
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(request?.outputName ?: "Exporting")
             .setContentText(text)
-            .setSubText(stage.label)
             .setContentIntent(openApp())
             .setOnlyAlertOnce(true)
             .setSilent(true)

@@ -163,7 +163,7 @@ class ExportBackgroundTest {
 
             // The system may put a chooser in the way. Pick the video player out
             // of it, so the last frame is the video rather than a list of apps.
-            val chooser = shell("uiautomator dump /sdcard/window.xml 2>&1; cat /sdcard/window.xml 2>/dev/null")
+            val chooser = shell("uiautomator dump /dev/tty 2>&1")
             chooserExcerpt = chooser.take(600)
             val player = Regex("text=\"([^\"]*(?:Gallery|Photos|Video player|Movies)[^\"]*)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
                 .find(chooser)
