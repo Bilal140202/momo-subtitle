@@ -148,7 +148,8 @@ fun ProcessingScreen(
         }
         val status = RunStatus.safe(r.status)
         val activeStatus = status == RunStatus.QUEUED || status == RunStatus.EXTRACTING ||
-            status == RunStatus.TRANSCRIBING || status == RunStatus.BUILDING
+            status == RunStatus.TRANSCRIBING || status == RunStatus.TRANSLATING ||
+            status == RunStatus.BUILDING
         // Every number on this card comes from here: the percentage, the bar, the
         // chunk pill and the done/failed/pending line. They used to be computed in
         // two places and could disagree.
@@ -453,17 +454,19 @@ private fun StageStepper(phase: RunProgress.Phase, status: RunStatus?) {
             }
             Box(
                 Modifier
-                    .size(if (active) 9.dp else 7.dp)
+                    .size(if (active) 8.dp else 6.dp)
                     .background(colour, CircleShape)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                color = colour
+                color = colour,
+                maxLines = 1,
+                softWrap = false
             )
-            if (i != order.lastIndex) Spacer(Modifier.width(10.dp))
+            if (i != order.lastIndex) Spacer(Modifier.width(7.dp))
         }
     }
 }
