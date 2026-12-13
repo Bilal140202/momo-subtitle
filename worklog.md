@@ -339,3 +339,16 @@ session resumes from the last section of this file.
 - Next: the editor pass on top (in-place editing is in; tap-seeks-only, add-line,
   undo across navigation and the Home entry need verification), then export from
   the editor.
+
+## 2026-12-13 06:00 — [0.7.0 shipped, 0.7.1 slims it]
+- 0.7.0 published: caption-language picker, ML Kit engine, full path, cert
+  696fa0bd, versionCode 12. Both emulator legs green (UI suite on both, plus the
+  translation test on the Play-enabled leg: Hindi captions with the Japanese
+  line kept).
+- The OPUS-MT engine is written and wired but segfaults inside
+  libonnxruntime.so on the emulator, so it shipped disabled and 0.7.0 came out
+  at 88.9 MB because ONNX Runtime was linked in anyway.
+- 0.7.1 removes the runtime and the engine from the build (source kept at
+  docs/pending/MarianOnnxTranslator.kt.txt and in git at 171f869), versionCode
+  13. Next: find the crash with ORT verbose logging, ABI splits and the opset,
+  then bring the engine back and prove the no-Play-services leg.

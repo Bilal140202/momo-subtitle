@@ -13,7 +13,6 @@ coroutines = "1.9.0"
 serializationJson = "1.7.3"
 workRuntime = "2.10.0"
 media3 = "1.5.0"
-onnxruntime = "1.20.0"
 mlkitTranslate = "17.0.3"
 junit = "4.13.2"
 testRunner = "1.6.2"
@@ -28,7 +27,6 @@ targetSdk = "35"
 jvmTarget = "17"
 
 [libraries]
-onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
 mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkitTranslate" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
