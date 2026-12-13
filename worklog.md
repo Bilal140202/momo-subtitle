@@ -398,3 +398,16 @@ session resumes from the last section of this file.
   CI tokenizer fetch.
 - versionCode 15, versionName 0.9.0. Builds and the release run on the mirror;
   the source repository is only read from.
+
+## 2026-12-13 15:44 — [0.9.0] Published on the mirror
+- Release: https://github.com/reelsforge/momo-subtitle/releases/tag/v0.9.0
+  (release id 480288750), built from 4247cde on the reelsforge account. The
+  source repository is only read from; no workflow runs on it.
+- Assets: arm64-v8a 48,860,812 B, armeabi-v7a 36,604,632 B, x86_64 52,656,658 B,
+  universal 88,931,333 B, plus SHA256SUMS.txt.
+- Verified after publication, not assumed: the downloaded arm64 APK's SHA-256
+  matches SHA256SUMS.txt (52b24d4e...), and the signing block carries
+  certificate 696fa0bd...0d73fb, CN=Momo Subtitle, O=Ansari Bilal, C=IN, the same
+  key as the GitHub backup and the Drive copy.
+- Model downloads now come from reelsforge; the four small assets were hashed
+  against the pins before the base moved.
