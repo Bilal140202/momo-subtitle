@@ -52,20 +52,18 @@ class ExportBackgroundTest {
         // The bundled sample is four seconds long, which burns in about two: too
         // short to show a percentage moving or a time left appearing. The harness
         // pushes a forty second clip, and the test uses it when it is there.
-        val long = File(target.filesDir, "long-clip.mp4")
-        val clip = if (long.exists() && long.length() > 0) {
-            long
-        } else {
-            File(target.filesDir, "background-clip.mp4").also { dest ->
-                instrumentation.context.assets.open("sample.mp4").use { input ->
-                    dest.outputStream().use { input.copyTo(it) }
-                }
-            }
+        // The long clip ships in the test APK when the harness has ffmpeg. It is
+        // copied into the app's own storage because that is where the export
+        // service reads its input from.
+        val longAsset = runCatching { instrumentation.context.assets.open("long-clip.mp4") }.getOrNull()
+        val clip = File(target.filesDir, if (longAsset != null) "long-clip.mp4" else "background-clip.mp4")
+        (longAsset ?: instrumentation.context.assets.open("sample.mp4")).use { input ->
+            clip.outputStream().use { input.copyTo(it) }
         }
         val destination = File(target.filesDir, "background-result.mp4")
         destination.delete()
 
-        val cues = if (clip == long) {
+        val cues = if (longAsset != null) {
             (0 until 13).map { i ->
                 ExportCue(
                     i * 3_000L,

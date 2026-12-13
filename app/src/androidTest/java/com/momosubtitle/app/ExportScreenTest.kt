@@ -60,17 +60,12 @@ class ExportScreenTest {
         // Four seconds of video burns in about two, which is too short to watch a
         // percentage move or a time left appear. The harness pushes a longer clip
         // and the test uses it when it is there.
-        val long = File(target.filesDir, "long-clip.mp4")
-        val clip = if (long.exists() && long.length() > 0) {
-            long
-        } else {
-            File(target.filesDir, "export-clip.mp4").also { dest ->
-                instrumentation.context.assets.open("sample.mp4").use { input ->
-                    dest.outputStream().use { input.copyTo(it) }
-                }
-            }
+        val longAsset = runCatching { instrumentation.context.assets.open("long-clip.mp4") }.getOrNull()
+        val clip = File(target.filesDir, if (longAsset != null) "long-clip.mp4" else "export-clip.mp4")
+        (longAsset ?: instrumentation.context.assets.open("sample.mp4")).use { input ->
+            clip.outputStream().use { input.copyTo(it) }
         }
-        val longClip = clip == long
+        val longClip = longAsset != null
         val destination = File(target.filesDir, "export-result.mp4")
         destination.delete()
 
