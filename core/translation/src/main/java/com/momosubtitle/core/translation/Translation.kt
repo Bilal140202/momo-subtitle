@@ -159,21 +159,31 @@ object Translation {
      * Whatever runs, the app says which one it got and why, because a phone
      * quietly producing worse Hindi is worse than saying so.
      */
-    fun engine(context: Context): Translator = when (val choice = choice(context)) {
-        Engine.M2M100 -> M2m100Translator(context.applicationContext)
-        Engine.MLKIT -> MlKitTranslator(context.applicationContext)
-        Engine.OPUS -> MarianOnnxTranslator(context.applicationContext)
-        Engine.NONE -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
-    }
+    fun engine(context: Context, source: String? = null, target: String? = null): Translator =
+        when (val choice = choice(context, source, target)) {
+            Engine.M2M100 -> M2m100Translator(context.applicationContext)
+            Engine.MLKIT -> MlKitTranslator(context.applicationContext)
+            Engine.OPUS -> MarianOnnxTranslator(context.applicationContext)
+            Engine.NONE -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
+        }
 
     enum class Engine { M2M100, MLKIT, OPUS, NONE }
 
-    /** Which engine [engine] would pick, without loading anything. */
-    fun choice(context: Context): Engine {
+    /**
+     * Which engine [engine] would pick, without loading anything.
+     *
+     * Google's on-device translator comes first: its models live in Play
+     * services, it downloads only the pair it needs, and it runs a sentence in
+     * milliseconds instead of the seconds the bundled model takes on a phone
+     * CPU. Our own model is the fallback for a phone without Play services, or
+     * for a pair Google does not translate.
+     */
+    fun choice(context: Context, source: String? = null, target: String? = null): Engine {
         val hasMemory = MemoryBudget.totalRamBytes(context) >= M2M100_MIN_TOTAL_RAM
+        val pairIsGoogles = source == null || target == null || MlKitSupport.supports(source, target)
         return when {
+            PlayServices.isAvailable(context) && pairIsGoogles -> Engine.MLKIT
             hasMemory -> Engine.M2M100
-            PlayServices.isAvailable(context) -> Engine.MLKIT
             OPUS_ENABLED -> Engine.OPUS
             else -> Engine.NONE
         }

@@ -276,7 +276,7 @@ class TranscriptionJobManager(
                     if (source == targetLanguage) return
                     try {
                         val translator = liveTranslator ?: withTimeout(PREPARE_TIMEOUT_MS) {
-                            val fresh = Translation.engine(appContext)
+                            val fresh = Translation.engine(appContext, source, targetLanguage)
                             setStatus(
                                 runId,
                                 RunStatus.TRANSCRIBING,
@@ -474,7 +474,7 @@ class TranscriptionJobManager(
         // is bounded, so the run ends PARTIAL with a reason instead of sitting on
         // a label forever.
         val translator = withTimeout(PREPARE_TIMEOUT_MS) {
-            val fresh = Translation.engine(appContext)
+            val fresh = Translation.engine(appContext, source, target)
             fresh.prepare(source, target)
             fresh
         }
