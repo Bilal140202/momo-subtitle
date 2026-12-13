@@ -20,7 +20,9 @@ data class ExportRequest(
     val inputUri: String,
     val outputUri: String,
     val outputName: String,
-    val cues: List<ExportCue>
+    val cues: List<ExportCue>,
+    /** Video bitrate in kbps, or 0 to keep what the source has. */
+    val videoKbps: Int = 0
 )
 
 /**

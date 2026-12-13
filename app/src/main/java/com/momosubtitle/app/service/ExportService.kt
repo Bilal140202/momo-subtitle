@@ -107,6 +107,7 @@ class ExportService : Service() {
                 outputFile = file,
                 captions = req.cues.map { TimedCaption(it.startMs, it.endMs, it.lines) },
                 style = CaptionStyle.CLEAN,
+                videoKbps = req.videoKbps,
                 callback = object : CaptionBurner.Callback {
                     override fun onProgress(fraction: Float) {
                         val now = SystemClock.elapsedRealtime()

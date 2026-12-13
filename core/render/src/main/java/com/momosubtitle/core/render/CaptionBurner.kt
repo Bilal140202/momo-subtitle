@@ -10,12 +10,14 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 
 /**
@@ -62,7 +64,9 @@ class CaptionBurner(
         outputFile: File,
         captions: List<TimedCaption>,
         style: CaptionStyle,
-        callback: Callback
+        callback: Callback,
+        /** Target video bitrate in kbps, or 0 to keep the source's own rate. */
+        videoKbps: Int = 0
     ) {
         main.post {
             if (captions.isEmpty()) {
@@ -90,7 +94,16 @@ class CaptionBurner(
                 .build()
 
             val progressHolder = ProgressHolder()
-            val built = Transformer.Builder(context)
+            val encoderFactory = if (videoKbps > 0) {
+                DefaultEncoderFactory.Builder(context)
+                    .setRequestedVideoEncoderSettings(
+                        VideoEncoderSettings.Builder().setBitrate(videoKbps * 1000).build()
+                    )
+                    .build()
+            } else {
+                null
+            }
+            val builder = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .setListener(object : Transformer.Listener {
@@ -118,7 +131,8 @@ class CaptionBurner(
                         )
                     }
                 })
-                .build()
+            if (encoderFactory != null) builder.setEncoderFactory(encoderFactory)
+            val built = builder.build()
 
             transformer = built
             try {

@@ -16,7 +16,9 @@ data class MomoSettings(
     val chunkSeconds: Int,
     val defaultLanguage: String,
     val defaultMode: String,
-    val activeModelId: String
+    val activeModelId: String,
+    /** The quality the last export used, so the next one starts there. */
+    val exportQuality: String
 )
 
 class SettingsRepository(private val context: Context) {
@@ -29,7 +31,8 @@ class SettingsRepository(private val context: Context) {
             chunkSeconds = p[KEY_CHUNK_SECONDS] ?: 30,
             defaultLanguage = p[KEY_LANGUAGE] ?: "auto",
             defaultMode = p[KEY_MODE] ?: "translate",
-            activeModelId = p[KEY_ACTIVE_MODEL] ?: "base-q5_1"
+            activeModelId = p[KEY_ACTIVE_MODEL] ?: "base-q5_1",
+            exportQuality = p[KEY_EXPORT_QUALITY] ?: "source"
         )
     }
 
@@ -40,6 +43,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDefaultLanguage(value: String) { dataStore.edit { it[KEY_LANGUAGE] = value } }
     suspend fun setDefaultMode(value: String) { dataStore.edit { it[KEY_MODE] = value } }
     suspend fun setActiveModel(value: String) { dataStore.edit { it[KEY_ACTIVE_MODEL] = value } }
+    suspend fun setExportQuality(value: String) { dataStore.edit { it[KEY_EXPORT_QUALITY] = value } }
 
     private fun defaultThreads(): Int = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
 
@@ -49,5 +53,6 @@ class SettingsRepository(private val context: Context) {
         val KEY_LANGUAGE = stringPreferencesKey("default_language")
         val KEY_MODE = stringPreferencesKey("default_mode")
         val KEY_ACTIVE_MODEL = stringPreferencesKey("active_model_id")
+        val KEY_EXPORT_QUALITY = stringPreferencesKey("export_quality")
     }
 }

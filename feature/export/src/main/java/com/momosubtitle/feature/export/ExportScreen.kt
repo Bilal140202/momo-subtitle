@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -48,15 +49,16 @@ import com.momosubtitle.core.subtitles.Cue
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.TallyAmber
+import kotlinx.coroutines.launch
 
 /** A video quality to write, with the bitrate it aims at. */
-private data class Quality(val label: String, val videoKbps: Int, val audioKbps: Int)
+private data class Quality(val id: String, val label: String, val videoKbps: Int, val audioKbps: Int)
 
 private val QUALITIES = listOf(
-    Quality("Same as source", 0, 0),
-    Quality("High", 8_000, 192),
-    Quality("Balanced", 4_000, 128),
-    Quality("Small", 2_000, 96)
+    Quality("source", "Same as source", 0, 0),
+    Quality("high", "High", 8_000, 192),
+    Quality("balanced", "Balanced", 4_000, 128),
+    Quality("small", "Small", 2_000, 96)
 )
 
 /**
@@ -82,6 +84,13 @@ fun ExportScreen(
     val context = LocalContext.current
 
     var quality by remember { mutableStateOf(QUALITIES[0]) }
+    val scope = rememberCoroutineScope()
+
+    // The last quality used, so the second export does not start from scratch.
+    LaunchedEffect(Unit) {
+        val remembered = runCatching { Graph.settings.current().exportQuality }.getOrNull()
+        QUALITIES.firstOrNull { it.id == remembered }?.let { quality = it }
+    }
     var notificationsOff by remember { mutableStateOf(false) }
     val job by ExportJob.state.collectAsState()
 
@@ -113,7 +122,8 @@ fun ExportScreen(
                 inputUri = mediaUri,
                 outputUri = uri.toString(),
                 outputName = outputName(),
-                cues = cues.map { ExportCue(it.startMs, it.endMs, it.lines) }
+                cues = cues.map { ExportCue(it.startMs, it.endMs, it.lines) },
+                videoKbps = quality.videoKbps
             )
         )
     }
@@ -162,7 +172,10 @@ fun ExportScreen(
                     QUALITIES.forEach { option ->
                         FilterChip(
                             selected = quality == option,
-                            onClick = { quality = option },
+                            onClick = {
+                                quality = option
+                                scope.launch { Graph.settings.setExportQuality(option.id) }
+                            },
                             shape = RoundedCornerShape(Radius.chip),
                             label = {
                                 Row(Modifier.fillMaxWidth()) {
