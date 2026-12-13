@@ -51,7 +51,10 @@ android {
     defaultConfig {
         applicationId = "com.momosubtitle.app"
         minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
+        // Overridable only so a diagnostic build can be cut at a lower target
+        // without touching the catalog. Normal releases leave it unset.
+        targetSdk = (findProperty("momoTargetSdk") as String?)?.toInt()
+            ?: libs.versions.targetSdk.get().toInt()
         versionCode = 15
         versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
