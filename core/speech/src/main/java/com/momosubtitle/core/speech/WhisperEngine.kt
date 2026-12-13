@@ -16,6 +16,7 @@ class WhisperEngine {
 
     fun open(modelPath: String) {
         check(ctxPtr == 0L) { "WhisperEngine already has a model loaded" }
+        WhisperJni.requireAvailable()
         val ptr = WhisperJni.initModel(modelPath)
         require(ptr != 0L) { "Failed to load Whisper model at $modelPath" }
         ctxPtr = ptr

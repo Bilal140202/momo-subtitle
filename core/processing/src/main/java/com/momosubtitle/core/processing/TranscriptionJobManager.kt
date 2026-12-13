@@ -236,10 +236,14 @@ class TranscriptionJobManager(
             }
 
             setStatus(runId, RunStatus.TRANSCRIBING, "Loading ${spec.displayName}")
-            val engine = WhisperEngine()
+            // Built inside the try: a phone whose ABI has no whisper library must
+            // end as a failed run with a message, not escape as a dead job.
+            var engine: WhisperEngine? = null
             var liveTranslator: Translator? = null
             try {
-                engine.open(modelFile.absolutePath)
+                val whisper = WhisperEngine()
+                engine = whisper
+                whisper.open(modelFile.absolutePath)
                 val config = settings.current()
                 val threads = config.transcribeThreads
                 // Whisper only ever translates into English, so it is used as a
@@ -331,7 +335,7 @@ class TranscriptionJobManager(
                         val sliceMs = WavFile.sliceMono16k(wav, chunkWav, chunk.startMs, chunk.endMs)
                         require(sliceMs > 0) { "Empty chunk ${chunk.index}" }
 
-                        val result = engine.transcribe(
+                        val result = whisper.transcribe(
                             chunkWav.absolutePath,
                             threads,
                             translate,
@@ -423,7 +427,7 @@ class TranscriptionJobManager(
                 )
                 setStatus(runId, finalStatus, stageText)
             } finally {
-                engine.close()
+                engine?.close()
                 liveTranslator?.close()
             }
         } catch (ce: CancellationException) {

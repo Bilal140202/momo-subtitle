@@ -60,9 +60,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            // Moto G85 5G (arm64-v8a) + x86_64 emulator.
-            // armeabi-v7a joins in Phase 1 after FP16/NEON QA (docs/MODEL_STRATEGY.md).
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // Moto G85 5G (arm64-v8a), the x86_64 emulator, and armeabi-v7a.
+            // v7a was left out of this filter while the split still shipped, so the
+            // 0.8.0 armeabi-v7a APK went out without libmomo_whisper_jni.so and
+            // could not transcribe on a 32-bit phone.
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
 
         externalNativeBuild {
