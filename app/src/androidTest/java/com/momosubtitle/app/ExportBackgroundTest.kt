@@ -154,6 +154,7 @@ class ExportBackgroundTest {
             .firstOrNull { it.id == 43 }
         val playTitle = done?.notification?.actions?.firstOrNull()?.title?.toString()
         var playOpened = false
+        var chooserExcerpt = ""
         var foreground = ""
         if (done != null) {
             done.notification.actions.firstOrNull()?.actionIntent?.send()
@@ -162,8 +163,9 @@ class ExportBackgroundTest {
 
             // The system may put a chooser in the way. Pick the video player out
             // of it, so the last frame is the video rather than a list of apps.
-            val chooser = shell("uiautomator dump /sdcard/window.xml > /dev/null 2>&1; cat /sdcard/window.xml")
-            val player = Regex("text=\"(Gallery|Photos|Video player|Movies)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
+            val chooser = shell("uiautomator dump /sdcard/window.xml 2>&1; cat /sdcard/window.xml 2>/dev/null")
+            chooserExcerpt = chooser.take(600)
+            val player = Regex("text=\"([^\"]*(?:Gallery|Photos|Video player|Movies)[^\"]*)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
                 .find(chooser)
             if (player != null) {
                 val cx = (player.groupValues[2].toInt() + player.groupValues[4].toInt()) / 2
@@ -193,6 +195,7 @@ class ExportBackgroundTest {
                 appendLine("finished notification action: $playTitle")
                 appendLine("foreground after Play: $foreground")
                 appendLine("play opened something other than Momo: $playOpened")
+                appendLine("chooser dump: $chooserExcerpt")
                 appendLine("finished notification dump:")
                 doneShade.lines()
                     .filter { it.contains("Saved") || it.contains("Play") || it.contains("momo") }
