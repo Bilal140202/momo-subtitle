@@ -1,6 +1,9 @@
 package com.momosubtitle.app
 
 import android.Manifest
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -152,27 +155,48 @@ class ExportBackgroundTest {
         // Fire the Play action the finished notification actually carries.
         val done = notificationManager().activeNotifications
             .firstOrNull { it.id == 43 }
-        val playTitle = done?.notification?.actions?.firstOrNull()?.title?.toString()
         var playOpened = false
         var chooserExcerpt = ""
+        var playbackRoute = "none"
+        var exportedUri: Uri = Uri.EMPTY
         var foreground = ""
+        val playAction = done?.notification?.actions?.firstOrNull()
+        exportedUri = playAction?.actionIntent?.data ?: Uri.EMPTY
+        val playTitle = playAction?.title?.toString()
         if (done != null) {
             done.notification.actions.firstOrNull()?.actionIntent?.send()
             Thread.sleep(4_000)
             capture(outDir, "play-opened.png")
 
-            // The system may put a chooser in the way. Pick the video player out
-            // of it, so the last frame is the video rather than a list of apps.
-            val chooser = shell("uiautomator dump /dev/tty 2>&1")
-            chooserExcerpt = chooser.take(600)
-            val player = Regex("text=\"([^\"]*(?:Gallery|Photos|Video player|Movies)[^\"]*)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
-                .find(chooser)
-            if (player != null) {
-                val cx = (player.groupValues[2].toInt() + player.groupValues[4].toInt()) / 2
-                val cy = (player.groupValues[3].toInt() + player.groupValues[5].toInt()) / 2
-                shell("input tap $cx $cy")
-                Thread.sleep(5_000)
-                capture(outDir, "video-playing.png")
+            // The system may put a chooser in the way, and the chooser may ask
+            // "Just once". Walk both, then fall back to the same exported URI
+            // through a route the test controls if the chooser still blocks us.
+            tapText("Gallery|Photos|Video player|Movies")
+            Thread.sleep(3_000)
+            if (resumedActivity().contains("ResolverActivity")) tapText("Just once")
+            Thread.sleep(4_000)
+            capture(outDir, "video-playing.png")
+            if (resumedActivity().contains("ResolverActivity")) {
+                // Same file, same grant, launched straight at the player. The
+                // production Play action is untouched; this is only so the test
+                // can show the clip playing when the chooser refuses to be driven.
+                playbackRoute = "direct to the resolved player"
+                val view = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(exportedUri, "video/mp4")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                val resolved = target.packageManager
+                    .resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)
+                if (resolved != null) {
+                    view.component = ComponentName(
+                        resolved.activityInfo.packageName,
+                        resolved.activityInfo.name
+                    )
+                    runCatching { target.startActivity(view) }
+                    Thread.sleep(5_000)
+                    capture(outDir, "video-playing.png")
+                }
+            } else {
+                playbackRoute = "through the chooser"
             }
             foreground = shell("dumpsys activity activities")
                 .lines()
@@ -195,6 +219,8 @@ class ExportBackgroundTest {
                 appendLine("finished notification action: $playTitle")
                 appendLine("foreground after Play: $foreground")
                 appendLine("play opened something other than Momo: $playOpened")
+                appendLine("playback route: $playbackRoute")
+                appendLine("exported uri: $exportedUri")
                 appendLine("chooser dump: $chooserExcerpt")
                 appendLine("finished notification dump:")
                 doneShade.lines()
@@ -209,6 +235,22 @@ class ExportBackgroundTest {
         assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
         assertTrue("the finished notification should offer Play, saw $playTitle", playTitle == "Play")
     }
+
+    /** Tap the first node whose text matches, from the window dump. */
+    private fun tapText(marker: String): Boolean {
+        val dump = shell("uiautomator dump /dev/tty 2>&1")
+        val found = Regex("text=\"([^\"]*(?:$marker)[^\"]*)\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\"")
+            .find(dump) ?: return false
+        val cx = (found.groupValues[2].toInt() + found.groupValues[4].toInt()) / 2
+        val cy = (found.groupValues[3].toInt() + found.groupValues[5].toInt()) / 2
+        shell("input tap $cx $cy")
+        return true
+    }
+
+    private fun resumedActivity(): String = shell("dumpsys activity activities")
+        .lines()
+        .firstOrNull { it.contains("mResumedActivity") }
+        .orEmpty()
 
     private fun notificationManager(): NotificationManager =
         target.getSystemService(NotificationManager::class.java)
