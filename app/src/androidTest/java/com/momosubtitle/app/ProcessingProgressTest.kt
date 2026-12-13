@@ -1,0 +1,182 @@
+package com.momosubtitle.app
+
+import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.database.ChunkEntity
+import com.momosubtitle.core.database.ProjectEntity
+import com.momosubtitle.core.database.TranscriptionRunEntity
+import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.processing.ProcessingScreen
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+/**
+ * The processing card used to compute its four numbers in two places: the
+ * percentage, the bar and the chunk pill came from the run row, and the
+ * done/failed/pending line came from the chunk rows. This renders every stage
+ * transition, asserts the four agree, and keeps the frame so a person can look
+ * at what the number and the bar actually did.
+ */
+class ProcessingProgressTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val target = InstrumentationRegistry.getInstrumentation().targetContext
+    private val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+
+    private fun seed(
+        status: String,
+        total: Int,
+        done: Int,
+        failed: Int,
+        extractFraction: Float,
+        stage: String
+    ): String {
+        val db = Graph.database
+        val stamp = System.nanoTime()
+        val projectId = "progress-project-$stamp"
+        val runId = "progress-run-$stamp"
+        runBlocking {
+            db.projectDao().insert(
+                ProjectEntity(
+                    id = projectId,
+                    name = "VID-20261212-WA0004.mp4",
+                    mediaUri = "",
+                    mediaName = "VID-20261212-WA0004.mp4",
+                    durationSec = 300.0,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            db.runDao().insert(
+                TranscriptionRunEntity(
+                    id = runId,
+                    projectId = projectId,
+                    modelId = "small-q5_1",
+                    mode = "translate",
+                    language = "auto",
+                    chunkSeconds = 30,
+                    status = status,
+                    stage = stage,
+                    totalChunks = total,
+                    doneChunks = done,
+                    detectedLanguage = "ja",
+                    errorMessage = null,
+                    createdAt = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis(),
+                    failedChunks = failed,
+                    progressFraction = extractFraction
+                )
+            )
+            if (total > 0) {
+                db.chunkDao().insertAll(
+                    (0 until total).map { i ->
+                        ChunkEntity(
+                            runId = runId,
+                            index = i,
+                            startMs = i * 30_000L,
+                            endMs = (i + 1) * 30_000L,
+                            status = when {
+                                i < done -> "DONE"
+                                i < done + failed -> "FAILED"
+                                else -> "PENDING"
+                            },
+                            errorInfo = if (i in done until done + failed) "decoder timed out" else null,
+                            segmentCount = if (i < done) 4 else 0
+                        )
+                    }
+                )
+            }
+        }
+        return runId
+    }
+
+    private fun render(runId: String, frame: String, expect: List<String>) {
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProcessingScreen(runId = runId, onBack = {}, onOpenStudio = {})
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithText(expect.first()).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        expect.forEach { compose.onNodeWithText(it).assertExists() }
+        capture(frame)
+    }
+
+    @Test
+    fun extractingShowsTheExtractorsOwnProgress() {
+        val runId = seed("EXTRACTING", 0, 0, 0, 0.4f, "Extracting audio - 40%")
+        render(runId, "progress-extract.png", listOf("40%", "audio"))
+    }
+
+    @Test
+    fun zeroChunksDrawsAnEmptyTrackAndNoDot() {
+        // The exact state in his screenshot: five chunks, none finished yet.
+        val runId = seed("TRANSCRIBING", 5, 0, 0, 1f, "Whisper 0/5 chunks")
+        render(
+            runId,
+            "progress-zero.png",
+            listOf("0%", "0/5", "0 done \u00b7 0 failed \u00b7 5 pending")
+        )
+    }
+
+    @Test
+    fun firstChunkMovesAllFour() {
+        val runId = seed("TRANSCRIBING", 5, 1, 0, 1f, "Whisper 1/5 chunks")
+        render(
+            runId,
+            "progress-first-chunk.png",
+            listOf("20%", "1/5", "1 of 5 chunks", "1 done \u00b7 0 failed \u00b7 4 pending")
+        )
+    }
+
+    @Test
+    fun midTranscribeAgreesAcrossAllFour() {
+        val runId = seed("TRANSCRIBING", 5, 3, 0, 1f, "Whisper 3/5 chunks")
+        render(
+            runId,
+            "progress-mid.png",
+            listOf("60%", "3/5", "3 of 5 chunks", "3 done \u00b7 0 failed \u00b7 2 pending")
+        )
+    }
+
+    @Test
+    fun aFailedChunkIsCountedOnceAndThePercentStaysHonest() {
+        val runId = seed("TRANSCRIBING", 5, 3, 1, 1f, "Whisper 3/5 chunks")
+        render(
+            runId,
+            "progress-failed-chunk.png",
+            listOf("60%", "3/5", "3 done \u00b7 1 failed \u00b7 1 pending")
+        )
+    }
+
+    @Test
+    fun buildStageShowsAFullBar() {
+        val runId = seed("BUILDING", 5, 5, 0, 1f, "Rebuilding subtitle order")
+        render(runId, "progress-build.png", listOf("100%", "5/5", "5 done \u00b7 0 failed \u00b7 0 pending"))
+    }
+
+    private fun capture(name: String) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        Thread.sleep(700)
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(outDir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(outDir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

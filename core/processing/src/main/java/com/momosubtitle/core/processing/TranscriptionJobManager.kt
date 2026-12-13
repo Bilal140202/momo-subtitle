@@ -123,12 +123,21 @@ class TranscriptionJobManager(
         )
     }
 
-    private suspend fun bumpProgress(runId: String, done: Int, total: Int, stage: String) {
+    private suspend fun bumpProgress(
+        runId: String,
+        done: Int,
+        total: Int,
+        failed: Int = 0,
+        stage: String,
+        extractFraction: Float? = null
+    ) {
         val run = database.runDao().get(runId) ?: return
         database.runDao().update(
             run.copy(
                 doneChunks = done,
                 totalChunks = maxOf(run.totalChunks, total),
+                failedChunks = failed,
+                progressFraction = extractFraction ?: run.progressFraction,
                 stage = stage,
                 updatedAt = System.currentTimeMillis()
             )
@@ -150,15 +159,26 @@ class TranscriptionJobManager(
                     wav
                 ) { fraction ->
                     val pct = (fraction * 100).toInt()
-                    if (pct / 10 != lastReported / 10) {
+                    if (pct / 5 != lastReported / 5) {
                         lastReported = pct
-                        // Fire-and-forget stage update; DB writes are cheap and idempotent.
+                        // Fire-and-forget; DB writes are cheap and idempotent.
                         scope.launch {
-                            setStatus(runId, RunStatus.EXTRACTING, "Extracting audio — $pct%")
+                            val run = database.runDao().get(runId) ?: return@launch
+                            database.runDao().update(
+                                run.copy(
+                                    status = RunStatus.EXTRACTING.name,
+                                    stage = "Extracting audio — $pct%",
+                                    progressFraction = fraction.coerceIn(0f, 1f),
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                            )
                         }
                     }
                 }
                 database.projectDao().updateDuration(project.id, result.durationMs / 1000.0)
+                database.runDao().get(runId)?.let {
+                    database.runDao().update(it.copy(progressFraction = 1f))
+                }
             }
 
             val run = database.runDao().get(runId) ?: return
@@ -185,6 +205,10 @@ class TranscriptionJobManager(
                 )
             }
 
+            // Publish the chunk count the moment it is known, so the pill and the
+            // percentage are not stuck at 0/0 while the model is loading.
+            bumpProgress(runId, 0, database.chunkDao().forRun(runId).size, 0, "Preparing chunks")
+
             // ---- Stage 3: model + engine ----
             val spec = ModelCatalog.byId(run.modelId) ?: ModelCatalog.BASE_Q5_1
             val modelFile = modelRepository.fileFor(spec)
@@ -207,8 +231,9 @@ class TranscriptionJobManager(
                 // ---- Stage 4: chunked inference with per-chunk checkpoints ----
                 val chunks = database.chunkDao().forRun(runId)
                 var done = chunks.count { it.status == ChunkStatus.DONE.name }
+                var failed = chunks.count { it.status == ChunkStatus.FAILED.name }
                 val total = chunks.size
-                bumpProgress(runId, done, total, "Whisper $done/$total chunks")
+                bumpProgress(runId, done, total, failed, "Whisper $done/$total chunks")
 
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive() // checkpoint between chunks
@@ -254,7 +279,7 @@ class TranscriptionJobManager(
                             runId, chunk.index, ChunkStatus.DONE.name, null, segments.size
                         )
                         done++
-                        bumpProgress(runId, done, total, "Whisper $done/$total chunks")
+                        bumpProgress(runId, done, total, failed, "Whisper $done/$total chunks")
                     } catch (ce: CancellationException) {
                         database.chunkDao().updateStatus(
                             runId, chunk.index, ChunkStatus.PENDING.name, null, 0
@@ -264,6 +289,8 @@ class TranscriptionJobManager(
                         database.chunkDao().updateStatus(
                             runId, chunk.index, ChunkStatus.FAILED.name, t.message ?: t.javaClass.simpleName, 0
                         )
+                        failed++
+                        bumpProgress(runId, done, total, failed, "Whisper $done/$total chunks")
                     } finally {
                         // Chunk WAVs are re-sliced on resume, so they never pile up.
                         chunkWav.delete()
@@ -300,6 +327,13 @@ class TranscriptionJobManager(
                     translationError != null -> "$translated of $captionTotal captions translated — $translationError"
                     else -> "Complete — $captionTotal captions"
                 }
+                bumpProgress(
+                    runId,
+                    done = database.chunkDao().forRun(runId).count { it.status == ChunkStatus.DONE.name },
+                    total = database.chunkDao().forRun(runId).size,
+                    failed = failed,
+                    stage = stageText
+                )
                 setStatus(runId, finalStatus, stageText)
             } finally {
                 engine.close()

@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import com.momosubtitle.app.MainActivity
 import com.momosubtitle.app.R
 import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.common.job.RunProgress
 import com.momosubtitle.core.common.job.RunStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +116,11 @@ class TranscriptionService : Service() {
                     val name = project?.name ?: "Subtitle project"
                     when (status) {
                         RunStatus.DONE, RunStatus.PARTIAL, RunStatus.FAILED, RunStatus.CANCELLED -> {
-                            notifyFinal(name, run.doneChunks, run.totalChunks, status)
+                            val p = RunProgress.of(
+                                status, run.totalChunks, run.doneChunks,
+                                run.failedChunks, 0, run.progressFraction
+                            )
+                            notifyFinal(name, p.done, p.total, status)
                             finishRun(runId)
                         }
                         else -> {
@@ -126,8 +131,10 @@ class TranscriptionService : Service() {
                                 buildNotification(
                                     name,
                                     run.stage,
-                                    run.doneChunks,
-                                    run.totalChunks,
+                                    RunProgress.of(
+                                        status, run.totalChunks, run.doneChunks,
+                                        run.failedChunks, 0, run.progressFraction
+                                    ),
                                     status == RunStatus.PAUSED
                                 )
                             )
@@ -166,11 +173,11 @@ class TranscriptionService : Service() {
     private fun buildNotification(
         name: String?,
         stage: String?,
-        done: Int,
-        total: Int,
+        progress: RunProgress,
         paused: Boolean
     ): Notification {
-        val percent = if (total > 0) (done * 100 / total) else 0
+        // The notification shows the same number the screen shows.
+        val percent = progress.percent
         val runId = shownRunId.orEmpty()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -186,7 +193,7 @@ class TranscriptionService : Service() {
                 else -> "$percent% · $stage"
             }
         )
-        if (total > 0) builder.setProgress(100, percent, false)
+        if (progress.total > 0) builder.setProgress(100, percent, false)
         if (runId.isNotEmpty()) {
             if (paused) {
                 builder.addAction(

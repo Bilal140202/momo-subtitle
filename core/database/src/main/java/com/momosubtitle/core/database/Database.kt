@@ -47,7 +47,11 @@ data class TranscriptionRunEntity(
     /** True when the spoken line is shown above the caption line. */
     @ColumnInfo(defaultValue = "0") val withOriginal: Boolean = false,
     /** The language the captions are written in; "none" keeps the spoken language. */
-    @ColumnInfo(defaultValue = "en") val targetLanguage: String = "en"
+    @ColumnInfo(defaultValue = "en") val targetLanguage: String = "en",
+    /** Chunks that ended in an error and will not be retried unless the run resumes. */
+    @ColumnInfo(defaultValue = "0") val failedChunks: Int = 0,
+    /** Audio extraction's own progress, 0..1, so the screen moves before any chunk exists. */
+    @ColumnInfo(defaultValue = "0") val progressFraction: Float = 0f
 )
 
 @Entity(tableName = "chunks", indices = [Index("runId")])
@@ -185,7 +189,7 @@ interface SegmentDao {
         ChunkEntity::class,
         SegmentEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -209,9 +213,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the failed-chunk count and the extraction fraction. Both are
+         * progress bookkeeping, so every existing run keeps its data and simply
+         * reports the counters it had.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE runs ADD COLUMN failedChunks INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE runs ADD COLUMN progressFraction REAL NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "momo-subtitle.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration()
                 .build()
     }

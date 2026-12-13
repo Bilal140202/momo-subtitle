@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.ChunkStatus
+import com.momosubtitle.core.common.job.RunProgress
 import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.core.subtitles.CueBuilder
 import com.momosubtitle.core.subtitles.SubtitleSegment
@@ -141,9 +144,19 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
         val status = RunStatus.safe(r.status)
         val activeStatus = status == RunStatus.QUEUED || status == RunStatus.EXTRACTING ||
             status == RunStatus.TRANSCRIBING || status == RunStatus.BUILDING
-        val percent = if (r.totalChunks > 0) r.doneChunks * 100 / r.totalChunks else 0
+        // Every number on this card comes from here: the percentage, the bar, the
+        // chunk pill and the done/failed/pending line. They used to be computed in
+        // two places and could disagree.
+        val progress = RunProgress.of(
+            status = status,
+            total = r.totalChunks,
+            done = r.doneChunks,
+            failed = r.failedChunks,
+            running = 0,
+            extractFraction = r.progressFraction
+        )
         val animated by animateFloatAsState(
-            targetValue = if (r.totalChunks > 0) r.doneChunks.toFloat() / r.totalChunks else 0f,
+            targetValue = progress.fraction,
             animationSpec = tween(com.momosubtitle.core.ui.Motion.normal),
             label = "progress"
         )
@@ -160,25 +173,30 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        "$percent%",
+                        "${progress.percent}%",
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = if (activeStatus) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.weight(1f))
-                    StatusChip(status, r.doneChunks, r.totalChunks)
+                    StatusChip(status, progress)
                 }
                 Spacer(Modifier.height(Spacing.md))
-                LinearProgressIndicator(
-                    progress = { animated },
+                MomoProgressBar(
+                    fraction = animated,
+                    active = activeStatus,
                     modifier = Modifier.fillMaxWidth().height(6.dp)
                 )
                 Spacer(Modifier.height(Spacing.md))
                 StageStepper(r.stage)
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
-                    "${r.doneChunks} of ${r.totalChunks} chunks · ${r.modelId} · ${r.mode}",
+                    if (progress.hasChunks) {
+                        "${progress.done} of ${progress.total} chunks · ${r.modelId} · ${r.mode}"
+                    } else {
+                        "Preparing audio · ${r.modelId} · ${r.mode}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -260,13 +278,10 @@ fun ProcessingScreen(runId: String, onBack: () -> Unit, onOpenStudio: (String) -
                 }
             }
 
-            if (chunks.isNotEmpty()) {
+            if (progress.hasChunks) {
                 Spacer(Modifier.height(Spacing.lg))
-                val doneN = chunks.count { it.status == ChunkStatus.DONE.name }
-                val failedN = chunks.count { it.status == ChunkStatus.FAILED.name }
-                val pendingN = chunks.size - doneN - failedN
                 Text(
-                    "$doneN done · $failedN failed · $pendingN pending",
+                    "${progress.done} done · ${progress.failed} failed · ${progress.pending} pending",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -370,8 +385,43 @@ private fun StageStepper(stage: String) {
 }
 
 /** Status is always paired with a label — never color-only (docs/DESIGN_SYSTEM.md). */
+/**
+ * The progress bar, drawn here rather than taken from the Material component,
+ * because at zero that one puts a round cap at the end of the track as a dot.
+ * At 0% the user saw a dot sitting at the far right, which reads as finished or
+ * as a wedged job. This draws a track and a fill and nothing else: at zero the
+ * track is empty, and the fill grows from the left.
+ */
 @Composable
-private fun StatusChip(status: RunStatus?, doneChunks: Int, totalChunks: Int) {
+private fun MomoProgressBar(fraction: Float, active: Boolean, modifier: Modifier = Modifier) {
+    val track = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val fill = if (active) MaterialTheme.colorScheme.primary else OkGreen
+    Canvas(modifier) {
+        val h = size.height
+        val r = h / 2f
+        drawLine(
+            color = track,
+            start = Offset(r, r),
+            end = Offset(size.width - r, r),
+            strokeWidth = h,
+            cap = StrokeCap.Round
+        )
+        val f = fraction.coerceIn(0f, 1f)
+        if (f > 0f) {
+            val end = (size.width - 2 * r) * f + r
+            drawLine(
+                color = fill,
+                start = Offset(r, r),
+                end = Offset(end, r),
+                strokeWidth = h,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(status: RunStatus?, progress: RunProgress) {
     val (label, color) = when (status) {
         RunStatus.DONE -> "Complete" to OkGreen
         RunStatus.PARTIAL -> "Partial" to WarnAmber
@@ -379,8 +429,11 @@ private fun StatusChip(status: RunStatus?, doneChunks: Int, totalChunks: Int) {
         RunStatus.CANCELLED -> "Cancelled" to InfoBlue
         RunStatus.PAUSED -> "Paused" to WarnAmber
         else ->
-            if (totalChunks > 0) "$doneChunks/$totalChunks" to Aqua
-            else "Queued" to InfoBlue
+            when {
+                progress.hasChunks -> "${progress.done}/${progress.total}" to Aqua
+                progress.phase == RunProgress.Phase.EXTRACTING -> "audio" to Aqua
+                else -> "Queued" to InfoBlue
+            }
     }
     Surface(shape = RoundedCornerShape(Radius.pill), color = color.copy(alpha = 0.16f)) {
         Text(
