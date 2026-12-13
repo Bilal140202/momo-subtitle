@@ -293,18 +293,12 @@ fun ProcessingScreen(
 
             if (status == RunStatus.DONE || status == RunStatus.PARTIAL) {
                 Spacer(Modifier.height(Spacing.lg))
-                // The run does not just stop at 100%: it says what to do next and
-                // puts the action under the sentence.
-                Text(
-                    "Ready. Read the captions, fix any line that is wrong, choose a style, then export.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(Spacing.sm))
+                // A finished run offers one thing: the studio. No repairs, no advice.
                 Button(
                     onClick = { onOpenStudio(runId) },
                     shape = RoundedCornerShape(Radius.card),
                     modifier = Modifier.fillMaxWidth().height(56.dp)
-                ) { Text("Open Studio and fix any line", style = MaterialTheme.typography.labelLarge) }
+                ) { Text("Open studio", style = MaterialTheme.typography.labelLarge) }
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
                     "Export subtitles",

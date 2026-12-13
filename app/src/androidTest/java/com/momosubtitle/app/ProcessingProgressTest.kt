@@ -197,11 +197,7 @@ class ProcessingProgressTest {
         render(
             runId,
             "progress-done.png",
-            listOf(
-                "100%",
-                "Ready. Read the captions, fix any line that is wrong, choose a style, then export.",
-                "Open Studio and fix any line"
-            )
+            listOf("100%", "Open studio")
         )
     }
 
