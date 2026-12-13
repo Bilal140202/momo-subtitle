@@ -16,15 +16,14 @@ import java.io.File
  */
 object M2m100Models {
 
-    const val RELEASE_BASE =
-        "https://github.com/Bilal140202/momo-subtitle/releases/download/m2m100-v1"
+    private const val TAG = "m2m100-v1"
 
     /** 284 MB: reads the source sentence once per line. */
     val encoder = ModelFile(
         name = "encoder_model_int8.onnx",
         bytes = 284_068_198,
         sha256 = "b47e2d5f3fe1123a8916a30ac0cf648870faef00d33fbd06afa9a333d8a3c457",
-        url = "$RELEASE_BASE/encoder_model_int8.onnx"
+        url = ModelSource.url(TAG, "encoder_model_int8.onnx")
     )
 
     /**
@@ -36,7 +35,7 @@ object M2m100Models {
         name = "decoder_model_int8.onnx",
         bytes = 859_747_382,
         sha256 = "e4cc03767eaac41e4316bc2ea47d127fc2313a33a4e0ab5a07604a6af2e00880",
-        url = "$RELEASE_BASE/decoder_model_int8.onnx"
+        url = ModelSource.url(TAG, "decoder_model_int8.onnx")
     )
 
     /**
@@ -48,7 +47,7 @@ object M2m100Models {
         name = "vocab_by_id.tsv",
         bytes = 1_945_593,
         sha256 = "36c8bcc72665cb209cc961a8d7ba1c53269b02cda6f30724cd4834b4819275e4",
-        url = "$RELEASE_BASE/vocab_by_id.tsv"
+        url = ModelSource.url(TAG, "vocab_by_id.tsv")
     )
 
     /** BPE merges, ranked, in the order tokenizer.json lists them. */
@@ -56,7 +55,7 @@ object M2m100Models {
         name = "merges.txt",
         bytes = 2_342_176,
         sha256 = "37aaae256287ae21515e0b764450ec4a8700db49d53ed4ca587b0246b16e08bc",
-        url = "$RELEASE_BASE/merges.txt"
+        url = ModelSource.url(TAG, "merges.txt")
     )
 
     val files: List<ModelFile> = listOf(encoder, decoder, vocab, merges)

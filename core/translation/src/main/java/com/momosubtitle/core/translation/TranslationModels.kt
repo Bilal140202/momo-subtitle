@@ -33,11 +33,10 @@ data class TranslationDirection(
  */
 object TranslationModels {
 
-    const val RELEASE_BASE =
-        "https://github.com/Bilal140202/momo-subtitle/releases/download/mt-models-v1"
+    private const val TAG = "mt-models-v1"
 
     private fun file(prefix: String, name: String, bytes: Long, sha256: String) =
-        ModelFile(name, bytes, sha256, "$RELEASE_BASE/$prefix-$name")
+        ModelFile(name, bytes, sha256, ModelSource.url(TAG, "$prefix-$name"))
 
     val JA_EN = TranslationDirection(
         id = "ja-en",
