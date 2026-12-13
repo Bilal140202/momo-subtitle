@@ -109,7 +109,11 @@ class HomePosterTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
+        // The frame is written from a coroutine, so give the file itself the same
+        // patience the semantics got: asserting it in the same breath made this
+        // fail on the slower emulators once another test was added to the suite.
         val poster = Thumbnailer.posterFile(target, projectId)
+        compose.waitUntil(timeoutMillis = 30_000) { poster.length() > 5_000 }
         assertTrue("the poster file should exist at ${poster.absolutePath}", poster.length() > 5_000)
         capture("home-thumb.png")
     }

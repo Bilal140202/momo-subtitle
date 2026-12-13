@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,7 @@ import java.io.File
  * keeps the original quality; burning is there for the places that cannot read
  * a subtitle track.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditorExportSheet(
     mediaUri: String,
@@ -185,11 +188,14 @@ fun EditorExportSheet(
         text = {
             Column(Modifier.fillMaxWidth().testTag("export-sheet")) {
                 Text(
-                    "${cues.size} captions, ready to take away",
+                    if (cues.size == 1) "1 caption, ready to take away"
+                    else "${cues.size} captions, ready to take away",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow, not Row: three buttons in a fixed row ran off the
+                // right edge of a 320 dp screen and the third one was cut in half.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { saveText("srt") },
                         enabled = busy == null,
