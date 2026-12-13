@@ -118,15 +118,26 @@ class BilingualProofTest {
         }
     }
 
+    // One test per run: a Compose test rule can only take one setContent, and
+    // these are separate runs of the real pipeline anyway.
+
     @Test
-    fun koreanToEnglishBothWays() {
+    fun koreanToEnglishWithTheOptionOff() {
         runClip("korean-speech.m4a", "Korean", "ko", withOriginal = false, frame = "bilingual-ko-off.png")
+    }
+
+    @Test
+    fun koreanToEnglishWithTheOptionOn() {
         runClip("korean-speech.m4a", "Korean", "ko", withOriginal = true, frame = "bilingual-ko-on.png")
     }
 
     @Test
-    fun japaneseToEnglishBothWays() {
+    fun japaneseToEnglishWithTheOptionOff() {
         runClip("japanese-speech.mp4", "Japanese", "ja", withOriginal = false, frame = "bilingual-ja-off.png")
+    }
+
+    @Test
+    fun japaneseToEnglishWithTheOptionOn() {
         runClip("japanese-speech.mp4", "Japanese", "ja", withOriginal = true, frame = "bilingual-ja-on.png")
     }
 
