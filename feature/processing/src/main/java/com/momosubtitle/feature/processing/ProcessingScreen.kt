@@ -323,12 +323,6 @@ fun ProcessingScreen(
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) { Text("TXT") }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Subtitles export independently of the source video.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 if (project != null && project.mediaUri.isNotBlank()) {
                     Spacer(Modifier.height(Spacing.lg))
