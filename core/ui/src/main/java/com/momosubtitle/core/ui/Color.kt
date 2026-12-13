@@ -62,14 +62,17 @@ val SkyInfo = Color(0xFF6E9BB5)
 // on MaterialTheme.colorScheme or the Ink / Tally tokens, and this block goes
 // away when the last screen has moved.
 
-@Deprecated("Use TallyAmber", ReplaceWith("TallyAmber"))
-val IndigoPrimary = TallyAmber
+// The old brand indigo is gone. What used it was mostly selection, badges and
+// small accents, and those are ink now: amber is a signal, never a fill, and
+// never a surface. See docs/DESIGN_RULES.md.
+@Deprecated("Use Ink0", ReplaceWith("Ink0"))
+val IndigoPrimary = Ink0
 
-@Deprecated("Use TallyAmberTint", ReplaceWith("TallyAmberTint"))
-val IndigoPrimaryLight = TallyAmberTint
+@Deprecated("Use Ink0", ReplaceWith("Ink0"))
+val IndigoPrimaryLight = Ink0
 
-@Deprecated("Use TallyAmberDim", ReplaceWith("TallyAmberDim"))
-val IndigoPrimaryDark = TallyAmberDim
+@Deprecated("Use Ink700", ReplaceWith("Ink700"))
+val IndigoPrimaryDark = Ink700
 
 @Deprecated("Use Ink0", ReplaceWith("Ink0"))
 val Slate50 = Ink0

@@ -59,6 +59,7 @@ import com.momosubtitle.core.ui.InfoBlue
 import com.momosubtitle.core.ui.MonoBody
 import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.OkGreen
+import com.momosubtitle.core.ui.TallyAmber
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
@@ -432,10 +433,12 @@ private fun StageStepper(phase: RunProgress.Phase, status: RunStatus?) {
         order.forEachIndexed { i, (_, label) ->
             val done = i < activeIndex
             val active = i == activeIndex
+            // Done is quiet ink, the stage that is running is the tally light,
+            // and a failure is the only thing that gets a colour of its own.
             val colour = when {
                 stopped && active -> ErrRed
-                active -> MaterialTheme.colorScheme.primary
-                done -> OkGreen
+                active -> TallyAmber
+                done -> MaterialTheme.colorScheme.onSurface
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             Box(
@@ -563,8 +566,8 @@ private class StageRate {
  */
 @Composable
 private fun MomoProgressBar(fraction: Float, active: Boolean, modifier: Modifier = Modifier) {
-    val track = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    val fill = if (active) MaterialTheme.colorScheme.primary else OkGreen
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+    val fill = if (active) TallyAmber else MaterialTheme.colorScheme.onSurface
     Canvas(modifier) {
         val h = size.height
         val r = h / 2f
@@ -592,17 +595,17 @@ private fun MomoProgressBar(fraction: Float, active: Boolean, modifier: Modifier
 @Composable
 private fun StatusChip(status: RunStatus?, progress: RunProgress) {
     val (label, color) = when (status) {
-        RunStatus.DONE -> "Complete" to OkGreen
+        RunStatus.DONE -> "Complete" to MaterialTheme.colorScheme.onSurface
         RunStatus.PARTIAL -> "Partial" to WarnAmber
         RunStatus.FAILED -> "Failed" to ErrRed
         RunStatus.CANCELLED -> "Cancelled" to InfoBlue
         RunStatus.PAUSED -> "Paused" to WarnAmber
         else ->
             when {
-                progress.hasLines -> "${progress.linesDone}/${progress.linesTotal} lines" to Aqua
-                progress.hasChunks -> "${progress.done}/${progress.total}" to Aqua
-                progress.phase == RunProgress.Phase.EXTRACTING -> "audio" to Aqua
-                else -> "Queued" to InfoBlue
+                progress.hasLines -> "${progress.linesDone}/${progress.linesTotal} lines" to TallyAmber
+                progress.hasChunks -> "${progress.done}/${progress.total}" to TallyAmber
+                progress.phase == RunProgress.Phase.EXTRACTING -> "audio" to TallyAmber
+                else -> "Queued" to MaterialTheme.colorScheme.onSurfaceVariant
             }
     }
     Surface(shape = RoundedCornerShape(Radius.pill), color = color.copy(alpha = 0.16f)) {

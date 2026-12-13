@@ -24,10 +24,12 @@ import androidx.compose.ui.unit.sp
  * paired with a word. One accent, the tally amber, marks what is running.
  */
 private val LightColors = lightColorScheme(
-    primary = TallyAmberInk,
+    // Primary actions are ink: near-black on paper, an off-white raised surface
+    // in the dark. Amber is never a fill.
+    primary = PaperInk,
     onPrimary = Color.White,
-    primaryContainer = TallyAmberTint,
-    onPrimaryContainer = Color(0xFF4A2E00),
+    primaryContainer = PaperVariant,
+    onPrimaryContainer = PaperInk,
     secondaryContainer = PaperVariant,
     onSecondaryContainer = PaperInk,
     background = Paper,
@@ -45,10 +47,12 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = TallyAmber,
-    onPrimary = OnTally,
-    primaryContainer = TallyAmberDim,
-    onPrimaryContainer = TallyAmberTint,
+    // Ink, not amber: a filled primary control is an off-white surface with dark
+    // text, and amber stays for the tally that marks what is running.
+    primary = Ink0,
+    onPrimary = Ink900,
+    primaryContainer = Ink700,
+    onPrimaryContainer = Ink0,
     secondaryContainer = Ink700,
     onSecondaryContainer = Ink0,
     background = Ink900,
