@@ -216,8 +216,11 @@ class ExportService : Service() {
         val text = listOfNotNull("$percent%", detail).joinToString(" · ")
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(request?.outputName ?: "Exporting")
-            .setContentText(text)
+            // With a progress bar the shade puts the title and the text on one
+            // row, so a long file name leaves the text nothing. The number and the
+            // time left take the title; the file name is on the finished one.
+            .setContentTitle("Exporting $percent%")
+            .setContentText(detail ?: stage.label)
             .setContentIntent(openApp())
             .setOnlyAlertOnce(true)
             .setSilent(true)
