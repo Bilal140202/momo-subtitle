@@ -76,7 +76,10 @@ class CaptionBurner(private val context: Context) {
             outputFile.parentFile?.mkdirs()
             if (outputFile.exists()) outputFile.delete()
 
-            val overlay = CaptionOverlay(captions, style, size.first, size.second)
+            val overlay = CaptionOverlay(
+                captions, style, size.first, size.second,
+                CaptionTypefaces.forStyle(context, style)
+            )
             val item = EditedMediaItem.Builder(MediaItem.fromUri(inputUri))
                 .setEffects(Effects(emptyList<AudioProcessor>(), listOf(OverlayEffect(listOf(overlay)))))
                 .build()

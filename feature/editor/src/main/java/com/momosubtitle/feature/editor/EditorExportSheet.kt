@@ -56,6 +56,7 @@ fun EditorExportSheet(
     mediaUri: String,
     projectName: String,
     cues: List<Cue>,
+    style: CaptionStyle,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -149,7 +150,7 @@ fun EditorExportSheet(
             inputUri = Uri.parse(mediaUri),
             outputFile = temp,
             captions = cues.map { TimedCaption(it.startMs, it.endMs, it.lines) },
-            style = CaptionStyle.CLEAN,
+            style = style,
             callback = object : CaptionBurner.Callback {
                 override fun onProgress(fraction: Float) {
                     progress = fraction

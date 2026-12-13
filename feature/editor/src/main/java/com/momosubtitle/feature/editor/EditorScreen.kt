@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,7 +48,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedStateCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +61,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +75,8 @@ import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.database.SegmentEntity
 import com.momosubtitle.core.render.CaptionRenderer
+import com.momosubtitle.core.render.CaptionStyleStore
+import com.momosubtitle.core.render.CaptionTypefaces
 import com.momosubtitle.core.render.CaptionStyle
 import com.momosubtitle.core.ui.CaptionAmber
 import com.momosubtitle.core.ui.EmptyStateView
@@ -108,7 +114,24 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
     val listState = rememberLazyListState()
 
+    val styleStore = remember { CaptionStyleStore(context) }
     var style by remember { mutableStateOf(CaptionStyle.CLEAN) }
+    var styleLoadedFor by remember { mutableStateOf<String?>(null) }
+    var showStyle by remember { mutableStateOf(false) }
+    val styleNow = rememberUpdatedState(style)
+
+    // The style belongs to the project, so reopening the film finds it again.
+    LaunchedEffect(project?.id) {
+        val id = project?.id
+        if (id != null && id != styleLoadedFor) {
+            style = styleStore.load(id)
+            styleLoadedFor = id
+        }
+    }
+    fun applyStyle(next: CaptionStyle) {
+        style = next
+        styleStore.save(project?.id ?: styleLoadedFor, next)
+    }
 
     val mediaUri = project?.mediaUri
     LaunchedEffect(mediaUri) {
@@ -221,6 +244,12 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 )
             }
             TextButton(
+                onClick = { showStyle = true },
+                modifier = Modifier.testTag("style-open")
+            ) {
+                Text("Style", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(
                 onClick = { showExport = true },
                 enabled = ordered.isNotEmpty(),
                 modifier = Modifier.testTag("export-open")
@@ -257,6 +286,28 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         boxWidth = it.width
                         boxHeight = it.height
                     }
+                    // Drag the caption up or down on the frame itself. The offset
+                    // is stored as a fraction of frame height, so a drag means the
+                    // same thing on any video.
+                    .pointerInput(boxHeight) {
+                        var start = 0f
+                        var travelled = 0f
+                        detectDragGestures(
+                            onDragStart = {
+                                start = styleNow.value.offsetYFraction
+                                travelled = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                travelled += amount.y
+                                if (boxHeight > 1) {
+                                    val next = (start + travelled / boxHeight)
+                                        .coerceIn(-CaptionStyle.MAX_OFFSET, CaptionStyle.MAX_OFFSET)
+                                    applyStyle(styleNow.value.copy(offsetYFraction = next, label = "Custom"))
+                                }
+                            }
+                        )
+                    }
             ) {
                 AndroidView(
                     factory = { ctx ->
@@ -283,7 +334,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             CaptionRenderer.displayText(lines, style),
                             style,
                             boxWidth,
-                            boxHeight
+                            boxHeight,
+                            CaptionTypefaces.forStyle(context, style)
                         )
                     } else {
                         null
@@ -422,7 +474,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         CaptionStyle.PRESETS.forEach { preset ->
                             FilterChip(
                                 selected = style.label == preset.label,
-                                onClick = { style = preset },
+                                onClick = { applyStyle(preset) },
                                 shape = MaterialTheme.shapes.small,
                                 label = { Text(preset.label) }
                             )
@@ -535,9 +587,18 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     }
 
 
+    if (showStyle) {
+        EditorStyleSheet(
+            style = style,
+            onChange = { applyStyle(it) },
+            onDismiss = { showStyle = false }
+        )
+    }
+
     if (showExport) {
         EditorExportSheet(
             mediaUri = project?.mediaUri ?: "",
+            style = style,
             projectName = project?.name ?: "captions",
             cues = ordered.map { segment ->
                 com.momosubtitle.core.subtitles.Cue(

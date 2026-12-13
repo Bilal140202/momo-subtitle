@@ -29,7 +29,8 @@ internal class CaptionOverlay(
     private val captions: List<TimedCaption>,
     private val captionStyle: CaptionStyle,
     private val frameWidth: Int,
-    private val frameHeight: Int
+    private val frameHeight: Int,
+    private val typeface: android.graphics.Typeface? = null
 ) : BitmapOverlay() {
 
     /** 1x1 would break Media3's texture sizing; 2x2 transparent is the "nothing to show" frame. */
@@ -69,5 +70,5 @@ internal class CaptionOverlay(
         if (captionAt(presentationTimeUs) == null) settingsHidden else settingsVisible
 
     private fun render(text: String): Bitmap =
-        CaptionRenderer.render(text, captionStyle, frameWidth, frameHeight)
+        CaptionRenderer.render(text, captionStyle, frameWidth, frameHeight, typeface)
 }
