@@ -139,7 +139,7 @@ class ScreenShotTest {
             }
         }
         compose.waitUntil(timeoutMillis = 20_000) {
-            compose.onAllNodesWithText("Open Studio and fix any line")
+            compose.onAllNodesWithText("Open studio")
                 .fetchSemanticsNodes().isNotEmpty()
         }
         capture(outDir, "processing.png")
