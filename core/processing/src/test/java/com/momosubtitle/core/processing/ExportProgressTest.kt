@@ -54,4 +54,15 @@ class ExportProgressTest {
         p.update(0.40f, 7_000)
         assertEquals(60, p.percent())
     }
+
+    @Test
+    fun `before a rate exists it says how long the render has taken`() {
+        val p = ExportProgress()
+        assertNull(p.elapsedLabel(1_000L))
+        p.start(1_000L)
+        assertEquals("just started", p.elapsedLabel(1_400L))
+        assertEquals("3 s so far", p.elapsedLabel(4_000L))
+        assertEquals("1 min so far", p.elapsedLabel(61_000L))
+        assertNull(p.timeLeftLabel())
+    }
 }

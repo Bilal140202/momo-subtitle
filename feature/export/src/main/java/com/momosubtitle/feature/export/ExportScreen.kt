@@ -101,7 +101,7 @@ fun ExportScreen(
     // so the time left moves even when a callback is slow to arrive.
     LaunchedEffect(stage) {
         while (stage == Stage.RENDER || stage == Stage.SAVE) {
-            timeLeft = progress.timeLeftLabel()
+            timeLeft = progress.timeLeftLabel() ?: progress.elapsedLabel(System.currentTimeMillis())
             percent = progress.percent()
             delay(500)
         }
@@ -269,7 +269,7 @@ private fun RunningExport(stage: Stage, percent: Int, timeLeft: String?, onCance
                 Text("$percent%", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.width(Spacing.sm))
                 Text(
-                    timeLeft ?: "measuring the rate",
+                    timeLeft ?: "just started",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

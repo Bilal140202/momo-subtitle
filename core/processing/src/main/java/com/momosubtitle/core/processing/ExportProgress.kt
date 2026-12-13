@@ -73,6 +73,20 @@ class ExportProgress {
         }
     }
 
+    /**
+     * What to say before a rate exists: the time this render has actually
+     * taken, which is measured, instead of a phrase about measuring.
+     */
+    fun elapsedLabel(nowMillis: Long): String? {
+        if (!hasStarted) return null
+        val seconds = ((nowMillis - startedAt) / 1000f).toInt().coerceAtLeast(0)
+        return when {
+            seconds < 1 -> "just started"
+            seconds < 60 -> "$seconds s so far"
+            else -> "${seconds / 60} min so far"
+        }
+    }
+
     companion object {
         const val MIN_WINDOW_SECONDS = 1.5f
         const val SAMPLE_RESET_SECONDS = 20f
