@@ -15,6 +15,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import com.momosubtitle.app.MainActivity
 import com.momosubtitle.app.R
 import com.momosubtitle.core.common.export.ExportJob
@@ -233,11 +234,16 @@ class ExportService : Service() {
     }
 
     private fun doneNotification(name: String, uri: Uri): Notification {
+        // A file:// path cannot leave the process in an Intent, and building a
+        // PendingIntent from one throws. Anything in our own storage goes out
+        // through the provider instead; a document the user picked is already a
+        // content:// URI and is handed on as it is.
+        val shareable = shareableUri(uri)
         val play = PendingIntent.getActivity(
             this,
             REQUEST_PLAY,
             Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "video/mp4")
+                .setDataAndType(shareable, "video/mp4")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -249,6 +255,15 @@ class ExportService : Service() {
             .setAutoCancel(true)
             .addAction(0, "Play", play)
             .build()
+    }
+
+    private fun shareableUri(uri: Uri): Uri = if (uri.scheme == "file") {
+        val path = uri.path
+        if (path == null) uri else runCatching {
+            FileProvider.getUriForFile(this, "$packageName.files", File(path))
+        }.getOrDefault(uri)
+    } else {
+        uri
     }
 
     private fun failedNotification(message: String): Notification =
