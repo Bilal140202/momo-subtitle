@@ -48,11 +48,6 @@ class StudioTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
 
-    // Held back from the release gate: the screen composes (the player loads the
-    // clip) but the caption rows never appear in the semantics tree, so this
-    // times out rather than proving anything. The editor is the next piece of
-    // work; the release that ships now does not depend on it.
-    @Ignore("editor rows not composing in the test; tracked for the editor pass")
     @Test
     fun theLineUnderThePlayheadIsEditedInPlaceAndUndoSurvives() {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }

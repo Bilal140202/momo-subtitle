@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -218,6 +220,16 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         }
 
         if (project != null) {
+            // The player, the editing card and the style chips used to take the
+            // whole screen, which left the caption list with no height at all:
+            // it composed one row and clipped it. Bounded and scrollable here,
+            // so the list below always keeps room.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
             // ---- Player, with the caption drawn by the export's own renderer ----
             var boxWidth by remember { mutableStateOf(0) }
             var boxHeight by remember { mutableStateOf(0) }
@@ -400,6 +412,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
 
