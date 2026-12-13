@@ -116,9 +116,16 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             var first = true
             try {
                 for (step in 0 until MAX_TOKENS) {
+                    // Only the tensors created inside this iteration are closed
+                    // below: the mask and the encoder hidden state are reused by
+                    // every step, and closing them here is a use-after-free that
+                    // takes the native runtime down with a SIGSEGV.
+                    val perStep = ArrayList<OnnxTensor>(d.pastInputs.size + 1)
                     val inputs = HashMap<String, OnnxTensor>()
                     inputs["encoder_attention_mask"] = mask
-                    inputs["input_ids"] = longTensor(longArrayOf(lastToken), longArrayOf(1, 1))
+                    val idsTensor = longTensor(longArrayOf(lastToken), longArrayOf(1, 1))
+                    perStep += idsTensor
+                    inputs["input_ids"] = idsTensor
                     if (first) {
                         inputs["encoder_hidden_states"] = hiddenTensor
                     } else {
@@ -127,7 +134,9 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                             val values = cache[key] ?: FloatArray(0)
                             val isDecoder = name.contains(".decoder.")
                             val length = if (isDecoder) decoderSeq else seq
-                            inputs[name] = floatTensor(values, longArrayOf(1, HEADS, length, HEAD_DIM))
+                            val tensor = floatTensor(values, longArrayOf(1, HEADS, length, HEAD_DIM))
+                            perStep += tensor
+                            inputs[name] = tensor
                         }
                     }
                     val session = if (first) d.decoder else d.decoderWithPast
@@ -141,7 +150,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                             cache[name.removePrefix("present.")] = readFloats(tensor)
                         }
                     }
-                    inputs.values.forEach { it.close() }
+                    perStep.forEach { it.close() }
                     if (next == d.eosToken || next == PAD_TOKEN) break
                     out.add(next)
                     lastToken = next.toLong()
