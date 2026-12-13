@@ -171,8 +171,12 @@ fun HomeScreen(
             }
         }
 
-        if (projects.isEmpty()) {
-            item {
+        // Always present, even when it draws nothing: a conditional item made the
+        // list shrink from three items to two the moment the first project
+        // arrived, and a lazy list asked for an index it no longer had
+        // ("Index 2, size 2"). A stable item count cannot do that.
+        item(key = "empty-state") {
+            if (projects.isEmpty()) {
                 // The truth, not decoration: what this does, what it needs first,
                 // and the one action that starts it.
                 Card(
