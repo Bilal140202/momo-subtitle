@@ -389,3 +389,12 @@ session resumes from the last section of this file.
   two and crashed the lazy list. It is a permanent slot now.
 - Export from the editor: SRT/VTT/TXT, a soft subtitle track muxed with
   MediaMuxer (no re-encode), and burn-in. The three format buttons wrap.
+
+## 2026-12-13 15:35 — [0.9.0] Release prep: models move to the mirror
+- Model downloads now come from the reelsforge mirror; the files were copied
+  byte for byte, and the four small ones were hashed against the pins before the
+  base changed (vocab_by_id, merges, ja-en-vocab, en-hi-vocab: all match).
+- ModelSource.RELEASES is the single constant, so this was one line plus the
+  CI tokenizer fetch.
+- versionCode 15, versionName 0.9.0. Builds and the release run on the mirror;
+  the source repository is only read from.

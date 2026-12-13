@@ -71,7 +71,7 @@ jobs:
       - name: Fetch the M2M100 tokenizer for the unit test
         run: |
           mkdir -p "$RUNNER_TEMP/m2m100"
-          base=https://github.com/Bilal140202/momo-subtitle/releases/download/m2m100-v1
+          base=https://github.com/reelsforge/momo-subtitle/releases/download/m2m100-v1
           curl -sSL -o "$RUNNER_TEMP/m2m100/vocab_by_id.tsv" "$base/vocab_by_id.tsv"
           curl -sSL -o "$RUNNER_TEMP/m2m100/merges.txt" "$base/merges.txt"
           ls -l "$RUNNER_TEMP/m2m100"
