@@ -28,6 +28,11 @@ object Graph {
             "TranscriptionRunner not installed — the app module must set AppServicesBridge.transcription at startup"
         }
 
+    val export: AppServicesBridge.ExportRunner
+        get() = checkNotNull(AppServicesBridge.export) {
+            "ExportRunner not installed — the app module must set AppServicesBridge.export at startup"
+        }
+
     val modelDownload: AppServicesBridge.ModelDownloadRunner
         get() = checkNotNull(AppServicesBridge.modelDownload) {
             "ModelDownloadRunner not installed — the app module must set AppServicesBridge.modelDownload at startup"
@@ -70,4 +75,18 @@ object AppServicesBridge {
 
     @Volatile
     var modelDownload: ModelDownloadRunner? = null
+
+    /**
+     * Foreground-service entry point for exporting a video with captions burned
+     * in. The burn has to survive the screen being swiped away, so the screen
+     * only hands over the request and then observes [com.momosubtitle.core.common
+     * .export.ExportJob].
+     */
+    interface ExportRunner {
+        fun start(context: Context, request: com.momosubtitle.core.common.export.ExportRequest)
+        fun cancel(context: Context)
+    }
+
+    @Volatile
+    var export: ExportRunner? = null
 }

@@ -1,19 +1,24 @@
 package com.momosubtitle.app
 
+import android.Manifest
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.subtitles.Cue
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.export.ExportScreen
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +41,18 @@ class ExportScreenTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
+
+    @Before
+    fun allowNotifications() {
+        // The export runs in a foreground service now, and a permission dialog
+        // in the middle of a capture run would block the test and prove nothing.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            instrumentation.uiAutomation.grantRuntimePermission(
+                target.packageName,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        }
+    }
 
     @Test
     fun aRealBurnMovesThePercentageAndShowsTheTimeLeft() {
@@ -112,14 +129,17 @@ class ExportScreenTest {
         )
     }
 
-    /** The big percentage on the running card, as an Int. */
+    /** The big percentage on the running card, as an Int, read from its text. */
     private fun percentOnScreen(): Int? {
-        val node = compose.onAllNodesWithText("%", substring = true).fetchSemanticsNodes()
-        if (node.isEmpty()) return null
-        val text = node.first().config
-        val value = text.toString()
-        val match = Regex("(\\d{1,3})%").find(value) ?: return null
-        return match.groupValues[1].toIntOrNull()
+        val nodes = compose.onAllNodesWithText("%", substring = true).fetchSemanticsNodes()
+        for (node in nodes) {
+            val text = node.config.getOrNull(SemanticsProperties.Text)
+                ?.joinToString(" ") { it.text }
+                ?: continue
+            val match = Regex("(\\d{1,3})%").find(text) ?: continue
+            return match.groupValues[1].toIntOrNull()
+        }
+        return null
     }
 
     private fun capture(dir: File, name: String) {

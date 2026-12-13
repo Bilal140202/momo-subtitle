@@ -1,8 +1,11 @@
 package com.momosubtitle.feature.export
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.collectAsState
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -33,18 +36,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.momosubtitle.core.processing.ExportProgress
-import com.momosubtitle.core.render.CaptionBurner
-import com.momosubtitle.core.render.CaptionStyle
-import com.momosubtitle.core.render.TimedCaption
+import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.common.export.ExportCue
+import com.momosubtitle.core.common.export.ExportJob
+import com.momosubtitle.core.common.export.ExportRequest
+import com.momosubtitle.core.common.export.ExportStage
 import com.momosubtitle.core.subtitles.Cue
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.TallyAmber
-import kotlinx.coroutines.delay
-import java.io.File
 
 /** A video quality to write, with the bitrate it aims at. */
 private data class Quality(val label: String, val videoKbps: Int, val audioKbps: Int)
@@ -55,13 +58,6 @@ private val QUALITIES = listOf(
     Quality("Balanced", 4_000, 128),
     Quality("Small", 2_000, 96)
 )
-
-/** What the render is doing, in the order it does it. */
-private enum class Stage(val label: String) {
-    PREPARE("Preparing the video"),
-    RENDER("Drawing the captions on every frame"),
-    SAVE("Saving the file")
-}
 
 /**
  * Exporting on its own screen, with progress measured from the render.
@@ -86,82 +82,39 @@ fun ExportScreen(
     val context = LocalContext.current
 
     var quality by remember { mutableStateOf(QUALITIES[0]) }
-    var stage by remember { mutableStateOf<Stage?>(null) }
-    var percent by remember { mutableStateOf(0) }
-    var timeLeft by remember { mutableStateOf<String?>(null) }
-    var savedName by remember { mutableStateOf<String?>(null) }
-    var savedUri by remember { mutableStateOf<Uri?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var notificationsOff by remember { mutableStateOf(false) }
+    val job by ExportJob.state.collectAsState()
 
-    val progress = remember { ExportProgress() }
-    val burner = remember { CaptionBurner(context) }
-    val style = remember { CaptionStyle.CLEAN }
-
-    // The clock the renderer reports against, ticked while a render is running,
-    // so the time left moves even when a callback is slow to arrive.
-    LaunchedEffect(stage) {
-        while (stage == Stage.RENDER || stage == Stage.SAVE) {
-            timeLeft = progress.timeLeftLabel() ?: progress.elapsedLabel(System.currentTimeMillis())
-            percent = progress.percent()
-            delay(500)
-        }
-    }
+    // Asked once, when the first export starts. Without it the burn still runs
+    // and still saves the file; the user just cannot watch it from the shade.
+    val askNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> notificationsOff = !granted }
 
     fun outputName(): String {
         val base = projectName.substringBeforeLast('.').ifBlank { "subtitles" }
         return "$base-captions.mp4"
     }
 
+    /**
+     * The burn does not happen here. This hands the work to the export service
+     * and watches the state it publishes, so swiping Momo away does not take the
+     * render with it.
+     */
     fun startExport(uri: Uri) {
-        val cacheFile = File(context.cacheDir, "export-${System.currentTimeMillis()}.mp4")
-        savedName = null
-        savedUri = null
-        error = null
-        stage = Stage.PREPARE
-        percent = 0
-        timeLeft = null
-        progress.start(System.currentTimeMillis())
-        burner.start(
-            inputUri = Uri.parse(mediaUri),
-            outputFile = cacheFile,
-            captions = cues.map { TimedCaption(it.startMs, it.endMs, it.lines) },
-            style = style,
-            callback = object : CaptionBurner.Callback {
-                override fun onProgress(fraction: Float) {
-                    stage = Stage.RENDER
-                    progress.update(fraction, System.currentTimeMillis())
-                }
-
-                override fun onSuccess(result: CaptionBurner.Result) {
-                    stage = Stage.SAVE
-                    val written = runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            result.outputFile.inputStream().use { it.copyTo(out) }
-                            out.flush()
-                        } ?: error("Could not open the destination for writing")
-                    }
-                    result.outputFile.delete()
-                    written.fold(
-                        onSuccess = {
-                            stage = null
-                            percent = 100
-                            timeLeft = null
-                            savedName = outputName()
-                            savedUri = uri
-                        },
-                        onFailure = {
-                            stage = null
-                            error = it.message ?: "Could not save the video"
-                        }
-                    )
-                }
-
-                override fun onError(message: String) {
-                    cacheFile.delete()
-                    stage = null
-                    error = message
-                }
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            notificationsOff = !allowed
+            if (!allowed) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        Graph.export.start(
+            context,
+            ExportRequest(
+                inputUri = mediaUri,
+                outputUri = uri.toString(),
+                outputName = outputName(),
+                cues = cues.map { ExportCue(it.startMs, it.endMs, it.lines) }
+            )
         )
     }
 
@@ -188,25 +141,18 @@ fun ExportScreen(
         Spacer(Modifier.height(Spacing.xl))
 
         when {
-            stage != null -> RunningExport(
-                stage = stage!!,
-                percent = percent,
-                timeLeft = timeLeft,
-                onCancel = {
-                    burner.cancel()
-                    stage = null
-                    error = null
-                }
+            job.running -> RunningExport(
+                stage = job.stage ?: ExportStage.PREPARE,
+                percent = job.percent,
+                detail = job.detail,
+                notificationsOff = notificationsOff,
+                onCancel = { Graph.export.cancel(context) }
             )
 
-            savedName != null -> DoneExport(
-                name = savedName!!,
-                uri = savedUri,
-                onAnother = {
-                    savedName = null
-                    savedUri = null
-                    percent = 0
-                }
+            job.savedName != null -> DoneExport(
+                name = job.savedName!!,
+                uri = job.savedUri?.let(Uri::parse),
+                onAnother = { ExportJob.reset() }
             )
 
             else -> {
@@ -244,7 +190,7 @@ fun ExportScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) { Text("Export video with captions") }
 
-                error?.let {
+                job.error?.let {
                     Spacer(Modifier.height(Spacing.md))
                     Text(
                         it,
@@ -258,7 +204,13 @@ fun ExportScreen(
 }
 
 @Composable
-private fun RunningExport(stage: Stage, percent: Int, timeLeft: String?, onCancel: () -> Unit) {
+private fun RunningExport(
+    stage: ExportStage,
+    percent: Int,
+    detail: String?,
+    notificationsOff: Boolean,
+    onCancel: () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(Radius.card),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -269,7 +221,7 @@ private fun RunningExport(stage: Stage, percent: Int, timeLeft: String?, onCance
                 Text("$percent%", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.width(Spacing.sm))
                 Text(
-                    timeLeft ?: "just started",
+                    detail ?: "just started",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -277,7 +229,7 @@ private fun RunningExport(stage: Stage, percent: Int, timeLeft: String?, onCance
             Spacer(Modifier.height(Spacing.md))
             ExportBar(percent / 100f)
             Spacer(Modifier.height(Spacing.lg))
-            Stage.entries.forEach { entry ->
+            ExportStage.entries.forEach { entry ->
                 val active = entry == stage
                 val done = entry.ordinal < stage.ordinal
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,6 +252,18 @@ private fun RunningExport(stage: Stage, percent: Int, timeLeft: String?, onCance
                 }
                 Spacer(Modifier.height(Spacing.sm))
             }
+            Spacer(Modifier.height(Spacing.md))
+            // The one thing a user needs to know before they leave the screen:
+            // the work keeps going, and the only way to lose it is to force stop.
+            Text(
+                if (notificationsOff) {
+                    "You can leave Momo while this runs. Notifications are off, so the progress will not appear in the shade. Force-stopping Momo cancels the export."
+                } else {
+                    "You can leave Momo while this runs. The progress stays in the notification. Force-stopping Momo cancels the export."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(Spacing.sm))
             OutlinedButton(onClick = onCancel, shape = RoundedCornerShape(Radius.card)) {
                 Text("Cancel")

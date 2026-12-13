@@ -29,7 +29,12 @@ import java.io.File
  * All Transformer work runs on the main looper (the API requires a thread with
  * a Looper), so callers may call [start] from any thread.
  */
-class CaptionBurner(private val context: Context) {
+class CaptionBurner(
+    private val context: Context,
+    /** The thread Transformer runs on. It must have a Looper and it must live
+     *  as long as the burn, which is why the export service passes its own. */
+    looper: Looper = Looper.getMainLooper()
+) {
 
     data class Result(
         val outputFile: File,
@@ -44,7 +49,7 @@ class CaptionBurner(private val context: Context) {
         fun onError(message: String)
     }
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main = Handler(looper)
     private var transformer: Transformer? = null
     private var poller: Runnable? = null
 

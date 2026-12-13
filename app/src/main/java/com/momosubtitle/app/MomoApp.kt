@@ -1,6 +1,7 @@
 package com.momosubtitle.app
 
 import android.app.Application
+import com.momosubtitle.app.service.ExportService
 import com.momosubtitle.app.service.ModelDownloadService
 import com.momosubtitle.app.service.TranscriptionService
 import com.momosubtitle.core.common.AppServicesBridge
@@ -32,6 +33,16 @@ class MomoApp : Application() {
 
             override fun cancel(context: android.content.Context, runId: String) =
                 TranscriptionService.cancel(context, runId)
+        }
+
+        // Video export: a foreground service so the burn outlives the screen.
+        AppServicesBridge.export = object : AppServicesBridge.ExportRunner {
+            override fun start(
+                context: android.content.Context,
+                request: com.momosubtitle.core.common.export.ExportRequest
+            ) = ExportService.start(context, request)
+
+            override fun cancel(context: android.content.Context) = ExportService.cancel(context)
         }
 
         // Background model downloads: foreground service + notification progress.
