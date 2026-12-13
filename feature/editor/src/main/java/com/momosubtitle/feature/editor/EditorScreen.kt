@@ -574,10 +574,19 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         }
                         Spacer(Modifier.width(Spacing.sm))
                         Column(Modifier.weight(1f)) {
+                            // An empty cue is a real thing to have on screen: a line
+                            // was added and not typed into yet. Saying so is better
+                            // than a row of timecodes that looks like lost text.
+                            val line = segment.englishText.ifBlank { segment.originalText.orEmpty() }
+                            val empty = line.isBlank()
                             Text(
-                                segment.englishText.ifBlank { segment.originalText.orEmpty() },
+                                if (empty) "Empty line" else line,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (empty) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
                             )
                             val spoken = segment.originalText
                             if (showSpoken && segment.englishText.isNotBlank() &&
