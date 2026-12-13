@@ -108,7 +108,8 @@ class M2m100Translator(private val context: Context) : Translator {
         return l.tokenizer.decode(produced)
     }
 
-    private fun flatten(rows: Array<FloatArray>, hidden: Long): FloatArray {
+    private fun flatten(batch: Array<Array<FloatArray>>, hidden: Long): FloatArray {
+        val rows = batch[0]
         val out = FloatArray(rows.size * hidden.toInt())
         for (i in rows.indices) System.arraycopy(rows[i], 0, out, i * hidden.toInt(), rows[i].size)
         return out
