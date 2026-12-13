@@ -10,6 +10,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
@@ -140,6 +141,21 @@ interface SegmentDao {
 
     @Query("UPDATE segments SET seq = :seq WHERE id = :id")
     suspend fun updateSeq(id: Long, seq: Int)
+
+    /**
+     * Renumber the run's lines in playing order, as one transaction.
+     *
+     * Doing this as a loop of updates emitted a new list for every line, and the
+     * caption list re-measured against each one. That is where the editor's
+     * "Index 3, size 3" crash came from: a lazy list asked for a row that the
+     * newest emission no longer had. One transaction, one emission.
+     */
+    @Transaction
+    suspend fun renumber(runId: String) {
+        forRun(runId).sortedBy { it.startMs }.forEachIndexed { i, s ->
+            if (s.seq != i) updateSeq(s.id, i)
+        }
+    }
 
     @Query("UPDATE segments SET englishText = :text WHERE id = :id")
     suspend fun updateEnglish(id: Long, text: String)

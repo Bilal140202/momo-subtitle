@@ -176,9 +176,9 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 ?.let { EditHistory.pushInsert(runId, it) }
             undoDepth = EditHistory.depth(runId)
             // Keep the order the video plays in, not the order lines were added.
-            db.segmentDao().forRun(runId).sortedBy { it.startMs }.forEachIndexed { i, s ->
-                if (s.seq != i) db.segmentDao().updateSeq(s.id, i)
-            }
+            // One transaction, so the list below sees one new state, not one per
+            // line.
+            db.segmentDao().renumber(runId)
         }
     }
 
