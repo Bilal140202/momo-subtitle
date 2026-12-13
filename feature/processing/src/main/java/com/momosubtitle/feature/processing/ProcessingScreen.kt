@@ -91,8 +91,13 @@ fun ProcessingScreen(
     val exporter = remember { SubtitleFileExporter(context) }
     val project = projects.firstOrNull { it.id == run?.projectId }
 
+    // One source of truth for "does this run carry the spoken line": the run
+    // row. The list on screen and the exported file both read it, so the option
+    // cannot be on for one and off for the other.
+    val showSpoken = run?.withOriginal == true
+
     fun cues(): List<com.momosubtitle.core.subtitles.Cue> {
-        val bilingual = run?.withOriginal == true
+        val bilingual = showSpoken
         val built = CueBuilder.build(
             segments.map {
                 SubtitleSegment(
@@ -391,7 +396,7 @@ fun ProcessingScreen(
                             seg.englishText.ifBlank { seg.originalText ?: "" },
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        if (seg.englishText.isNotBlank() && !seg.originalText.isNullOrBlank()) {
+                        if (showSpoken && seg.englishText.isNotBlank() && !seg.originalText.isNullOrBlank()) {
                             Text(
                                 seg.originalText!!,
                                 style = MaterialTheme.typography.bodySmall,
