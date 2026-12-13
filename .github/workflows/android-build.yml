@@ -109,7 +109,7 @@ jobs:
           path: dist/*.apk
 
   emulator:
-    name: Install and open on Android ${{ matrix.api-level }}
+    name: Install and open on Android ${{ matrix.api-level }} with ${{ matrix.engine }}
     runs-on: ubuntu-latest
     needs: build
     strategy:
@@ -130,6 +130,15 @@ jobs:
             target: google_apis_playstore
             engine: mlkit
             translation: "true"
+          # M2M100 needs about 1.4 GB resident, which is more than the default
+          # emulator has, so it gets its own leg with more memory. Same clip,
+          # same three lines, so the before-and-after is comparable.
+          - api-level: 30
+            target: default
+            engine: m2m100
+            translation: "true"
+            ram: "6144"
+            disk: "8192M"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -147,11 +156,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Install, launch and watch for a crash
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.target }}
           arch: x86_64
+          ram-size: ${{ matrix.ram || 2048 }}
+          disk-size: ${{ matrix.disk || '2048M' }}
           disable-animations: true
           # The runner executes each line of this script as its own sh -c command,
           # so every line has to stand alone: no backslash continuations and no
@@ -190,7 +202,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-evidence-${{ matrix.api-level }}
+          name: emulator-evidence-${{ matrix.api-level }}-${{ matrix.engine }}
           path: |
             screenshots/
             artifacts/
@@ -202,7 +214,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: momo-subtitle-screenshots-${{ matrix.api-level }}
+          name: momo-subtitle-screenshots-${{ matrix.api-level }}-${{ matrix.engine }}
           path: shots/
           if-no-files-found: warn
 
