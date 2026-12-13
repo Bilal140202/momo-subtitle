@@ -207,7 +207,7 @@ fun ProcessingScreen(
                 StageStepper(progress.phase, status)
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
-                    stageDetail(progress, r.stage, r.modelId, r.mode),
+                    stageDetail(progress, r.stage, r.mode),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -231,7 +231,7 @@ fun ProcessingScreen(
 
         // ---- What happened, in plain words, with the action that fixes it ----
         if (status == RunStatus.FAILED || status == RunStatus.PARTIAL || status == RunStatus.PAUSED) {
-            val reason = failureReason(status, r.errorMessage, r.stage, r.modelId)
+            val reason = failureReason(status, r.errorMessage, r.stage)
             val tone = if (status == RunStatus.PAUSED) WarnAmber else ErrRed
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -452,18 +452,31 @@ private fun StageStepper(phase: RunProgress.Phase, status: RunStatus?) {
     }
 }
 
-/** What the work is counted in, in the units of the work itself. */
-private fun stageDetail(progress: RunProgress, stage: String, modelId: String, mode: String): String =
+/**
+ * What the work is counted in, in the units of the work itself.
+ *
+ * No model ids or mode strings here. "baseq5_t1" and "translate" are the
+ * pipeline's words for what it is doing; the line says the same thing in a
+ * person's words, and the identifiers stay in the logs.
+ */
+private fun stageDetail(progress: RunProgress, stage: String, mode: String): String =
     when {
         progress.phase == RunProgress.Phase.TRANSLATING && progress.linesTotal > 0 ->
-            "Translating line ${progress.linesDone} of ${progress.linesTotal} · $modelId"
+            "Translating line ${progress.linesDone} of ${progress.linesTotal}"
         progress.phase == RunProgress.Phase.TRANSLATING -> stage
-        progress.hasChunks -> "Chunk ${progress.done} of ${progress.total} · $modelId · $mode"
-        progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out · $modelId"
+        progress.hasChunks -> "Chunk ${progress.done} of ${progress.total} · ${doingWord(mode)}"
+        progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out"
         progress.phase == RunProgress.Phase.FINISHING -> "Putting the captions in order"
-        progress.phase == RunProgress.Phase.FINISHED -> "Done · $modelId · $mode"
-        else -> "Getting ready · $modelId · $mode"
+        progress.phase == RunProgress.Phase.FINISHED -> "Done"
+        else -> "Getting ready"
     }
+
+/** The run's mode, said the way a person would say it. */
+private fun doingWord(mode: String): String = when (mode.lowercase()) {
+    "translate" -> "translating"
+    "transcribe" -> "writing the captions"
+    else -> "working"
+}
 
 /** The plain reason a run stopped, and whether the fix is to get a model. */
 private class Reason(val text: String, val needsModel: Boolean = false)
@@ -471,15 +484,14 @@ private class Reason(val text: String, val needsModel: Boolean = false)
 private fun failureReason(
     status: RunStatus?,
     error: String?,
-    stage: String,
-    modelId: String
+    stage: String
 ): Reason {
     val e = (error ?: "").lowercase()
     val st = stage.lowercase()
     return when {
         e.contains("not installed") || st.contains("not installed") ->
             Reason(
-                "The $modelId model is not on this phone yet. Download it once and this run can carry on.",
+                "The speech model is not on this phone yet. Download it once and this run can carry on.",
                 needsModel = true
             )
         e.contains("out of memory") || e.contains("oom") ->

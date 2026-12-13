@@ -92,16 +92,19 @@ class BilingualProofTest {
         }
         val segments = runBlocking { Graph.database.segmentDao().forRun(runId) }
         compose.waitForIdle()
-        // Scroll the caption list into view: the completion card fills the top of
-        // the screen, and the thing being proved is the captions themselves.
+        Thread.sleep(1_200)
+        // The finished screen first, then the list: the two frames answer
+        // different questions and neither one shows the other. The completion
+        // card fills the top of the phone, so the captions sit below it.
+        capture(outDir, frame)
         runCatching {
             compose.onRoot().performTouchInput { swipeUp() }
             compose.waitForIdle()
             compose.onRoot().performTouchInput { swipeUp() }
             compose.waitForIdle()
         }
-        Thread.sleep(1_200)
-        capture(outDir, frame)
+        Thread.sleep(600)
+        capture(outDir, "$frame-list")
         File(outDir, "${frame.dropLast(4)}.txt").writeText(
             "asset: $asset\nstatus: ${run?.status} stage: ${run?.stage}\n" +
                 "engine: ${com.momosubtitle.core.translation.Translation.engineName(target)}\n" +
