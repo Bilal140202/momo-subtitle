@@ -196,6 +196,13 @@ class StudioTest {
 
     /** The whole phone screen, at the size a person sees, for the design record. */
     private fun captureScreen(dir: File, name: String) {
+        // The studio test types into a caption field, so the keyboard is up and
+        // covers half the screen. Back closes it without leaving the screen.
+        runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("input keyevent 4").close()
+        }
+        Thread.sleep(600)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         Thread.sleep(700)
         val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
