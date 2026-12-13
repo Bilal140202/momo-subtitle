@@ -20,6 +20,7 @@ import com.momosubtitle.core.speech.WhisperEngine
 import com.momosubtitle.core.storage.MomoPaths
 import com.momosubtitle.core.translation.CaptionLanguages
 import com.momosubtitle.core.translation.Translation
+import com.momosubtitle.core.translation.Translator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -235,6 +236,55 @@ class TranscriptionJobManager(
                 val total = chunks.size
                 bumpProgress(runId, done, total, failed, "Whisper $done/$total chunks")
 
+                // Translation used to run once, after the last chunk, so the list
+                // the user watches showed the spoken language for the whole job and
+                // only turned into the language he picked at the end. It now runs
+                // per chunk, as the chunk finishes, so the captions he reads are the
+                // captions he is going to get.
+                val targetLanguage = run.targetLanguage
+                val wantsTranslation = CaptionLanguages.needsTranslation(targetLanguage)
+                var liveTranslator: Translator? = null
+                var liveSource: String? = null
+                var liveTranslationError: String? = null
+
+                suspend fun translateChunkCaptions(chunkIndex: Int, detected: String?) {
+                    if (!wantsTranslation || liveTranslationError != null) return
+                    val source = when {
+                        run.language.isNotBlank() && run.language != CaptionLanguages.AUTO -> run.language
+                        !detected.isNullOrBlank() && detected != "unknown" -> detected
+                        else -> database.runDao().get(runId)?.detectedLanguage
+                    }
+                    if (source.isNullOrBlank() || source == CaptionLanguages.AUTO) return
+                    if (source == targetLanguage) return
+                    try {
+                        val translator = liveTranslator ?: Translation.engine(appContext).also {
+                            it.prepare(source, targetLanguage)
+                            liveTranslator = it
+                            liveSource = source
+                        }
+                        // A different source mid-run would need a new engine; leave
+                        // those lines to the catch-up pass instead of thrashing.
+                        if (liveSource != source) return
+                        val rows = database.segmentDao().forRun(runId).filter {
+                            it.sourceChunk == chunkIndex && it.englishText.isBlank() &&
+                                !it.originalText.isNullOrBlank()
+                        }
+                        for (row in rows) {
+                            currentCoroutineContext().ensureActive()
+                            val translated = translator.translate(
+                                row.originalText.orEmpty(), source, targetLanguage
+                            )
+                            if (translated.isNotBlank()) {
+                                database.segmentDao().updateEnglish(row.id, translated)
+                            }
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        liveTranslationError = t.message ?: t.javaClass.simpleName
+                    }
+                }
+
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive() // checkpoint between chunks
                     if (chunk.status == ChunkStatus.DONE.name) continue
@@ -253,17 +303,19 @@ class TranscriptionJobManager(
                             translate,
                             run.language
                         )
-                        // The spoken line is what Whisper gives us. The caption
-                        // line is filled in by the translation stage, so a run
-                        // interrupted before it still shows readable captions.
-                        val segments = result.segments.mapIndexed { i, s ->
-                            SegmentEntity(
+                        // Whisper writes sound events (*beep*, *music*) into the
+                        // transcript. They are dropped here, before anything is
+                        // stored, so they never reach the list, the subtitle files
+                        // or a burn.
+                        val segments = result.segments.mapIndexedNotNull { i, s ->
+                            val spoken = SpeechCleaner.clean(s.text)
+                            if (spoken.isBlank()) null else SegmentEntity(
                                 runId = runId,
                                 seq = chunk.index * 1_000_000 + i,
                                 startMs = chunk.startMs + s.startMs,
                                 endMs = chunk.startMs + s.endMs,
                                 englishText = "",
-                                originalText = s.text.trim(),
+                                originalText = spoken,
                                 sourceChunk = chunk.index
                             )
                         }
@@ -278,6 +330,7 @@ class TranscriptionJobManager(
                         database.chunkDao().updateStatus(
                             runId, chunk.index, ChunkStatus.DONE.name, null, segments.size
                         )
+                        translateChunkCaptions(chunk.index, result.language)
                         done++
                         bumpProgress(runId, done, total, failed, "Whisper $done/$total chunks")
                     } catch (ce: CancellationException) {
@@ -302,7 +355,7 @@ class TranscriptionJobManager(
                 renumberSegments(runId)
 
                 // ---- Stage 6: caption language ----
-                val translationError = try {
+                val translationError = liveTranslationError ?: try {
                     translateCaptions(runId)
                     null
                 } catch (ce: CancellationException) {
@@ -311,19 +364,19 @@ class TranscriptionJobManager(
                     t.message ?: "Translation stopped"
                 }
 
-                val failed = database.chunkDao().forRun(runId).count {
+                val failedTotal = database.chunkDao().forRun(runId).count {
                     it.status == ChunkStatus.FAILED.name
                 }
                 val captionTotal = database.segmentDao().countForRun(runId)
                 val translated = database.segmentDao().translatedCount(runId)
                 val hasSegments = captionTotal > 0
                 val finalStatus = when {
-                    failed == 0 && translationError == null -> RunStatus.DONE
+                    failedTotal == 0 && translationError == null -> RunStatus.DONE
                     hasSegments -> RunStatus.PARTIAL
                     else -> RunStatus.FAILED
                 }
                 val stageText = when {
-                    failed > 0 -> "$failed chunk(s) failed — resume to retry them"
+                    failedTotal > 0 -> "$failedTotal chunk(s) failed — resume to retry them"
                     translationError != null -> "$translated of $captionTotal captions translated — $translationError"
                     else -> "Complete — $captionTotal captions"
                 }
@@ -331,12 +384,13 @@ class TranscriptionJobManager(
                     runId,
                     done = database.chunkDao().forRun(runId).count { it.status == ChunkStatus.DONE.name },
                     total = database.chunkDao().forRun(runId).size,
-                    failed = failed,
+                    failed = failedTotal,
                     stage = stageText
                 )
                 setStatus(runId, finalStatus, stageText)
             } finally {
                 engine.close()
+                liveTranslator?.close()
             }
         } catch (ce: CancellationException) {
             // pause() or cancel(): only PAUSED if cancel() hasn't already recorded CANCELLED.
@@ -376,6 +430,7 @@ class TranscriptionJobManager(
             it.englishText.isBlank() && !it.originalText.isNullOrBlank()
         }
         if (pending.isEmpty()) return
+        // Only reachable for lines the per-chunk pass could not do.
 
         setStatus(
             runId,
