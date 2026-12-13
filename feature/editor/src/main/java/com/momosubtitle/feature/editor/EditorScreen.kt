@@ -104,6 +104,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    var showExport by remember { mutableStateOf(false) }
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
     val listState = rememberLazyListState()
 
@@ -218,6 +219,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                     color = Slate500
                 )
+            }
+            TextButton(
+                onClick = { showExport = true },
+                enabled = ordered.isNotEmpty(),
+                modifier = Modifier.testTag("export-open")
+            ) {
+                Text("Export", style = MaterialTheme.typography.labelLarge)
             }
             TextButton(onClick = { undo() }, enabled = undoDepth > 0) {
                 Text("Undo", style = MaterialTheme.typography.labelLarge)
@@ -524,5 +532,22 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     LaunchedEffect(active?.id) {
         val index = ordered.indexOfFirst { it.id == active?.id }
         if (index >= 0) runCatching { listState.animateScrollToItem(index) }
+    }
+
+
+    if (showExport) {
+        EditorExportSheet(
+            mediaUri = project?.mediaUri ?: "",
+            projectName = project?.name ?: "captions",
+            cues = ordered.map { segment ->
+                com.momosubtitle.core.subtitles.Cue(
+                    startMs = segment.startMs,
+                    endMs = segment.endMs,
+                    lines = listOf(segment.englishText).filter { it.isNotBlank() },
+                    originalText = segment.originalText
+                )
+            },
+            onDismiss = { showExport = false }
+        )
     }
 }
