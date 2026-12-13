@@ -75,8 +75,10 @@ android {
 
     buildTypes {
         release {
-            // R8 stays disabled for Milestone 0.1 (see docs/RELEASE_CHECKLIST.md before enabling).
-            isMinifyEnabled = false
+            // Measurement branch: R8 and resource shrinking on, to see the real saving.
+            // Not for merge before 1.0 ships (see docs/RELEASE_CHECKLIST.md).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (momoKeystoreProps.isNotEmpty()) {
                 signingConfigs.getByName("momo")
