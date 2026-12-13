@@ -180,6 +180,9 @@ class StudioTest {
 
         // Undo still knows about the edit even though the screen was re-created
         // in between: the stack is not owned by the composition.
+        // The undo entry is written from a coroutine, so give it the same room
+        // the database writes above get rather than reading it in the same breath.
+        compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) >= 2 }
         val depthAfterEdits = EditHistory.depth(runId)
         assertTrue("edits are recorded for undo (depth $depthAfterEdits)", depthAfterEdits >= 2)
 

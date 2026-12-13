@@ -168,14 +168,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         )
         scope.launch {
             db.segmentDao().insertAll(listOf(fresh))
-            // Keep the order the video plays in, not the order lines were added.
-            db.segmentDao().forRun(runId).sortedBy { it.startMs }.forEachIndexed { i, s ->
-                if (s.seq != i) db.segmentDao().updateSeq(s.id, i)
-            }
+            // Record the undo step as soon as the row exists, before the reorder
+            // pass below: on a slow phone the reorder is the long part, and an
+            // undo pressed in that window used to find nothing to undo.
             db.segmentDao().forRun(runId)
                 .firstOrNull { it.startMs == start && it.endMs == end && it.englishText.isEmpty() }
                 ?.let { EditHistory.pushInsert(runId, it) }
             undoDepth = EditHistory.depth(runId)
+            // Keep the order the video plays in, not the order lines were added.
+            db.segmentDao().forRun(runId).sortedBy { it.startMs }.forEachIndexed { i, s ->
+                if (s.seq != i) db.segmentDao().updateSeq(s.id, i)
+            }
         }
     }
 
