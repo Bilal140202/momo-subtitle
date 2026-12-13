@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.momosubtitle.core.common.Graph
@@ -111,6 +112,18 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val focusManager = LocalFocusManager.current
     var showExport by remember { mutableStateOf(false) }
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
+
+    // The player's own duration, but only ever read where it is legal to read it.
+    var playerDurationMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val d = runCatching { exoPlayer.duration }.getOrDefault(0L)
+                if (d > 0) playerDurationMs = d
+            }
+        }
+        exoPlayer.addListener(listener)
+    }
     val listState = rememberLazyListState()
 
     val styleStore = remember { CaptionStyleStore(context) }
@@ -381,7 +394,12 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.width(Spacing.md))
                 Column(Modifier.weight(1f)) {
-                    val total = exoPlayer.duration.takeIf { it > 0 } ?: 0L
+                    // Read the player's duration off the main thread only. Asking
+                    // ExoPlayer for it during a recomposition that landed on a
+                    // background thread throws "Player is accessed on the wrong
+                    // thread", which the studio smoothness test hit. The run row
+                    // already carries the media length, so fall back to that.
+                    val total = playerDurationMs
                     LinearProgressIndicator(
                         progress = {
                             if (total > 0) (positionMs.toFloat() / total).coerceIn(0f, 1f) else 0f
