@@ -52,22 +52,21 @@ jobs:
             echo "MOMOSUB_STORE_PASSWORD, MOMOSUB_KEY_ALIAS and MOMOSUB_KEY_PASSWORD"
             echo "as Actions secrets on Bilal140202/momo-subtitle."
           } > /tmp/bk/CREDENTIALS.txt
-          cat > /tmp/bk/README.md <<'MD'
-# Momo Subtitle signing key backup
-
-Private backup of the Android release signing key for
-`Bilal140202/momo-subtitle`. Keep this repository private, with no
-collaborators and no forks.
-
-- `momosubtitle-release.jks` - the keystore.
-- `CREDENTIALS.txt` - store password, key alias, key password, checksums.
-- `cert.pem` - the certificate, for fingerprint comparison.
-- `keystore.sha256` - checksum of the keystore as backed up.
-
-The certificate SHA-256 must match the signer of every published APK
-(`apksigner verify --print-certs`). If it does not, this is the wrong key and
-the app cannot be updated over the installed copies.
-MD
+          : > /tmp/bk/README.md
+          echo "# Momo Subtitle signing key backup" >> /tmp/bk/README.md
+          echo "" >> /tmp/bk/README.md
+          echo "Private backup of the Android release signing key for" >> /tmp/bk/README.md
+          echo "\`Bilal140202/momo-subtitle\`. Keep this repository private, with no" >> /tmp/bk/README.md
+          echo "collaborators and no forks." >> /tmp/bk/README.md
+          echo "" >> /tmp/bk/README.md
+          echo "- \`momosubtitle-release.jks\` - the keystore." >> /tmp/bk/README.md
+          echo "- \`CREDENTIALS.txt\` - store password, key alias, key password, checksums." >> /tmp/bk/README.md
+          echo "- \`cert.pem\` - the certificate, for fingerprint comparison." >> /tmp/bk/README.md
+          echo "- \`keystore.sha256\` - checksum of the keystore as backed up." >> /tmp/bk/README.md
+          echo "" >> /tmp/bk/README.md
+          echo "The certificate SHA-256 must match the signer of every published APK" >> /tmp/bk/README.md
+          echo "(\`apksigner verify --print-certs\`). If it does not, this is the wrong key" >> /tmp/bk/README.md
+          echo "and the app cannot be updated over the installed copies." >> /tmp/bk/README.md
 
       - name: Push to the private backup repository
         env:
