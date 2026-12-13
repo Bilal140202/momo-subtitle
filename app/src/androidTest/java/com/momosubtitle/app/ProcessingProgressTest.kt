@@ -14,6 +14,7 @@ import com.momosubtitle.core.database.TranscriptionRunEntity
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.processing.ProcessingScreen
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -117,8 +118,13 @@ class ProcessingProgressTest {
                 compose.onAllNodesWithText(expect.first()).fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
-        // Substring: several of these lines carry the model name after them.
-        expect.forEach { compose.onNodeWithText(it, substring = true).assertExists() }
+        // Substring, and "at least one": a short label like "3/5" can legitimately
+        // appear more than once on the card, and the assertion is that the screen
+        // shows it, not that it shows it exactly once.
+        expect.forEach { wanted ->
+            val found = compose.onAllNodesWithText(wanted, substring = true).fetchSemanticsNodes()
+            assertTrue("\"$wanted\" should be on the progress card", found.isNotEmpty())
+        }
         capture(frame)
     }
 
