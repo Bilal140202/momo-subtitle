@@ -285,16 +285,9 @@ fun ProcessingScreen(
                         modifier = Modifier.height(48.dp)
                     ) { Text("Cancel") }
                 }
-                status == RunStatus.PAUSED || status == RunStatus.PARTIAL || status == RunStatus.FAILED -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Button(onClick = { Graph.transcription.resume(context, runId) }) {
-                            Text(if (status == RunStatus.PAUSED) "Resume" else "Retry failed chunks")
-                        }
-                        TextButton(onClick = { Graph.transcription.cancel(context, runId) }) {
-                            Text("Cancel")
-                        }
-                    }
-                }
+                // A stopped or paused run is handled by the panel above, which names
+                // the reason and offers the action. Two sets of buttons for the same
+                // thing read as two different choices.
                 else -> Unit
             }
 
