@@ -18,7 +18,7 @@ data class MomoSettings(
     val defaultMode: String,
     val activeModelId: String,
     /** The quality the last export used, so the next one starts there. */
-    val exportQuality: String
+    val exportQuality: String = "source"
 )
 
 class SettingsRepository(private val context: Context) {
