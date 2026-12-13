@@ -337,13 +337,13 @@ fun ProcessingScreen(
             if (progress.hasChunks) {
                 Spacer(Modifier.height(Spacing.lg))
                 Text(
-                    "${progress.done} done · ${progress.failed} failed · ${progress.pending} pending",
+                    "${progress.done} done · ${progress.failed} failed · ${progress.pending} to go",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 chunks.filter { it.status == ChunkStatus.FAILED.name }.take(3).forEach { c ->
                     Text(
-                        "Chunk ${c.index}: ${c.errorInfo ?: "error"}",
+                        "Part ${c.index + 1}: ${c.errorInfo ?: "error"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -464,7 +464,7 @@ private fun stageDetail(progress: RunProgress, stage: String, mode: String): Str
         progress.phase == RunProgress.Phase.TRANSLATING && progress.linesTotal > 0 ->
             "Translating line ${progress.linesDone} of ${progress.linesTotal}"
         progress.phase == RunProgress.Phase.TRANSLATING -> stage
-        progress.hasChunks -> "Chunk ${progress.done} of ${progress.total} · ${doingWord(mode)}"
+        progress.hasChunks -> "Part ${progress.done} of ${progress.total} · ${doingWord(mode)}"
         progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out"
         progress.phase == RunProgress.Phase.FINISHING -> "Putting the captions in order"
         progress.phase == RunProgress.Phase.FINISHED -> "Done"

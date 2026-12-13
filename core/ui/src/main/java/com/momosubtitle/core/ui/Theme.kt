@@ -1,15 +1,11 @@
 package com.momosubtitle.core.ui
 
-import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -19,45 +15,56 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Momo Subtitle is dark-first (professional media utility).
+ * Momo Subtitle is dark-first: the work happens on a dark bench, and the
+ * studio, the player and the caption list are where the colour and the craft
+ * go. Import and processing stay quiet and readable.
  *
  * One colour system, one type scale, one shape language. Elevation is surface
  * tone, not shadow. Colour never carries meaning on its own: every status is
- * paired with a word.
+ * paired with a word. One accent, the tally amber, marks what is running.
  */
 private val LightColors = lightColorScheme(
-    primary = IndigoPrimary,
+    primary = TallyAmberInk,
     onPrimary = Color.White,
-    primaryContainer = IndigoPrimaryLight,
-    onPrimaryContainer = IndigoPrimaryDark,
-    background = Slate50,
-    surface = Color.White,
-    surfaceVariant = Slate100,
-    onSurface = Slate900,
-    onSurfaceVariant = Slate600,
-    outline = Slate200
+    primaryContainer = TallyAmberTint,
+    onPrimaryContainer = Color(0xFF4A2E00),
+    secondaryContainer = PaperVariant,
+    onSecondaryContainer = PaperInk,
+    background = Paper,
+    surface = PaperSurface,
+    surfaceVariant = PaperVariant,
+    onSurface = PaperInk,
+    onSurfaceVariant = PaperInkSecondary,
+    outline = PaperOutline,
+    surfaceContainerLowest = PaperSurface,
+    surfaceContainerLow = Paper,
+    surfaceContainer = PaperVariant,
+    surfaceContainerHigh = PaperVariant,
+    surfaceContainerHighest = Color(0xFFE9E6DF),
+    error = RoseError
 )
 
 private val DarkColors = darkColorScheme(
-    primary = IndigoPrimary,
-    onPrimary = Color.White,
-    primaryContainer = IndigoPrimaryDark,
-    onPrimaryContainer = IndigoPrimaryLight,
-    background = Slate900,
-    surface = Slate800,
-    surfaceVariant = Slate700,
-    onSurface = Slate50,
-    onSurfaceVariant = Slate400,
-    outline = Slate700,
-    // The container roles would otherwise stay Material's purple-grey defaults
-    // and tint the navigation bar and every filled control mauve.
-    surfaceContainerLowest = Slate900,
-    surfaceContainerLow = Slate800,
-    surfaceContainer = Slate800,
-    surfaceContainerHigh = Slate700,
-    surfaceContainerHighest = Slate700,
-    secondaryContainer = IndigoPrimaryDark,
-    onSecondaryContainer = IndigoPrimaryLight
+    primary = TallyAmber,
+    onPrimary = OnTally,
+    primaryContainer = TallyAmberDim,
+    onPrimaryContainer = TallyAmberTint,
+    secondaryContainer = Ink700,
+    onSecondaryContainer = Ink0,
+    background = Ink900,
+    surface = Ink900,
+    surfaceVariant = Ink800,
+    onSurface = Ink0,
+    onSurfaceVariant = Ink300,
+    outline = Ink700,
+    // Surface steps carry depth; there are no shadows on the bench.
+    surfaceContainerLowest = Ink950,
+    surfaceContainerLow = Ink850,
+    surfaceContainer = Ink850,
+    surfaceContainerHigh = Ink800,
+    surfaceContainerHighest = Ink700,
+    error = RoseError,
+    onError = Color(0xFF2A0F0C)
 )
 
 /**
@@ -111,20 +118,13 @@ val MonoLabel = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, l
 @Composable
 fun MomoSubtitleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // Dynamic colour is available but off by default. Both siblings leave it on,
-    // and on a real phone that repaints the app in the wallpaper's colours, so
-    // MomoStack stops looking like MomoStack. A subtitle app that is meant to
-    // belong to the set should show the set's indigo.
-    val context = LocalContext.current
-    val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
+    // No wallpaper palette. Dynamic colour would repaint the app in the phone's
+    // colours on Android 12 and up, and then it stops looking like itself. The
+    // app has its own palette (the cutting room) and keeps it on every device,
+    // so the option is gone rather than merely switched off.
+    val colors = if (darkTheme) DarkColors else LightColors
     // Material 3 default shapes: neither sibling overrides them.
     MaterialTheme(colorScheme = colors, typography = MomoTypography, content = content)
 }

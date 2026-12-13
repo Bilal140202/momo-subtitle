@@ -140,7 +140,7 @@ fun SettingsScreen() {
 
             Spacer(Modifier.height(Spacing.lg))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Chunk length", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("Piece length", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     "${s.chunkSeconds} s",
                     style = MaterialTheme.typography.titleMedium,

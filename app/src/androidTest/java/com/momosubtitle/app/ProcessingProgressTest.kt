@@ -151,7 +151,7 @@ class ProcessingProgressTest {
         render(
             runId,
             "progress-first-chunk.png",
-            listOf("20%", "1/5", "Chunk 1 of 5", "1 done \u00b7 0 failed \u00b7 4 pending")
+            listOf("20%", "1/5", "Part 1 of 5", "1 done \u00b7 0 failed \u00b7 4 to go")
         )
     }
 
@@ -161,7 +161,7 @@ class ProcessingProgressTest {
         render(
             runId,
             "progress-mid.png",
-            listOf("60%", "3/5", "Chunk 3 of 5", "3 done \u00b7 0 failed \u00b7 2 pending")
+            listOf("60%", "3/5", "Part 3 of 5", "3 done \u00b7 0 failed \u00b7 2 to go")
         )
     }
 

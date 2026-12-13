@@ -417,7 +417,7 @@ fun ImportScreen(
             }
         }
 
-        OptionGroup("Chunk length") {
+        OptionGroup("Piece length") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 listOf(30, 45, 60).forEach { secs ->
                     FilterChip(
