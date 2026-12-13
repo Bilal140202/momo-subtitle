@@ -166,7 +166,7 @@ jobs:
             adb shell cmd uimode night yes
             adb shell settings put secure ui_night_mode 2
             adb install -r $(ls apk/app-universal-debug.apk 2>/dev/null | head -1)
-            adb install -r $(ls apk/app-universal-debug-androidTest.apk 2>/dev/null | head -1)
+            adb install -r $(ls apk/*androidTest*.apk 2>/dev/null | head -1)
             adb shell am instrument -w -r -e notClass com.momosubtitle.app.TranslationTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
             adb shell am force-stop com.momosubtitle.app
