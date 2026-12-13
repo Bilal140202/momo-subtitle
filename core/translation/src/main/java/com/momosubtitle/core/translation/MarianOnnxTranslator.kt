@@ -169,6 +169,10 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         var best = 0
         var bestScore = Float.NEGATIVE_INFINITY
         for (i in 0 until vocab) {
+            // The pad token is what Marian starts from and must never be emitted:
+            // without this the model picks it on the first step and the caption
+            // comes back empty.
+            if (i == PAD_TOKEN) continue
             val v = logits[offset + i]
             if (v > bestScore) {
                 bestScore = v
