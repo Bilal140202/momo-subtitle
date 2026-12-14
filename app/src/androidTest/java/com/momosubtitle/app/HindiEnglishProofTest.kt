@@ -69,8 +69,9 @@ class HindiEnglishProofTest {
         // the test says so in the report and the other direction still has to
         // work. Once the hi->en pair is exported this becomes a hard assertion.
         if (forward.isBlank()) {
-            report.appendLine("hi->en: no engine on this phone can produce English captions yet")
+            report.appendLine("hi->en: no engine on this phone can produce English captions")
         }
+        assertTrue("the English output arrived", forward.isNotBlank())
         assertTrue(
             "the Hindi output arrived",
             backward.isNotBlank()

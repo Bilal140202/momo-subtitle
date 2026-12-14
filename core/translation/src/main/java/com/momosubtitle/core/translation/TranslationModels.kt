@@ -75,7 +75,24 @@ object TranslationModels {
         vocab = file("en-hi", "vocab.tsv", 2_103_654, "96a18284740ce8476905d1a0b077cbe6605b55faad1a574747ef8f54c5524644")
     )
 
-    val directions: List<TranslationDirection> = listOf(JA_EN, EN_HI)
+    /**
+     * Hindi to English, exported and quantised by the pair workflow on a runner
+     * (the workspace cannot hold the fp32 graph in memory to quantise it). This
+     * pair is the first one built with both of its vocabularies, and the first
+     * whose export produced the with-past decoder, so it decodes with the cache.
+     */
+    val HI_EN = TranslationDirection(
+        id = "hi-en",
+        source = "hi",
+        target = "en",
+        encoder = file("hi-en", "encoder.onnx", 50_778_211, "34e3f933ee66232304b5a13f79849dc413f3db7f5693c0ff9a62281c4cad441e"),
+        decoder = file("hi-en", "decoder.onnx", 88_939_762, "839bfd4cd02e03a8dddc410a9b863a29bf4dedfe3a6ac182dce9b31c311a043e"),
+        decoderWithPast = file("hi-en", "decoder_with_past.onnx", 85_689_644, "ec7b5ee698e57de9f65f42702a82e1f083ecb9bf6f3ff2f6004a31d8cfeb57ad"),
+        vocab = file("hi-en", "source-vocab.tsv", 1_195_410, "0add0eea4a7dd23391b37c1e4bb5dbc6417319a94ed55a4fe1ae9faf635e34d0"),
+        targetVocab = file("hi-en", "target-vocab.tsv", 950_653, "a6e1bd9d11dc52a274df44c14498ee1d1f6b8f5d78d38cd6dd00536a25d2b15d")
+    )
+
+    val directions: List<TranslationDirection> = listOf(JA_EN, EN_HI, HI_EN)
 
     private fun find(source: String, target: String): TranslationDirection? =
         directions.firstOrNull { it.source == source && it.target == target }
