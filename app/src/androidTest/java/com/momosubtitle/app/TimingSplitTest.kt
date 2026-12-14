@@ -115,12 +115,18 @@ class TimingSplitTest {
 
         // Play for a moment and pause: the playhead is now somewhere inside the
         // line, which is exactly how a person decides where the cut belongs.
-        // Play and watch for the moment the split becomes possible, rather than
-        // sleeping for a fixed time and hoping the playhead is where it should
-        // be. The button is enabled only while the playhead is inside the line
-        // with room on both sides, so its enabled state is the signal.
+        // Touch the line first. Tapping it seeks, which is what readies the
+        // player; pressing play on a player that has never been positioned did
+        // not move the playhead in this harness even after twenty seconds.
+        compose.onAllNodesWithTag("cue-row")[0].performClick()
+        Thread.sleep(700)
+
+        // Then play and watch for the moment the split becomes possible, rather
+        // than sleeping for a fixed time and hoping the playhead is where it
+        // should be. The button is enabled only while the playhead is inside the
+        // line with room on both sides, so its enabled state is the signal.
         compose.onNodeWithTag("play-pause").performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = 30_000) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
                 true
@@ -234,9 +240,11 @@ class TimingSplitTest {
             }.getOrDefault(false)
         }
 
-        // Stop at about one second in, which is where the comma sits, so the
-        // punctuation rule is the one under test rather than whichever boundary
-        // a fixed sleep happened to land near.
+        // Same as the other test: tap the line so the player is positioned, then
+        // stop at about one second in, which is where the comma sits, so the
+        // punctuation rule is the one under test.
+        compose.onAllNodesWithTag("cue-row")[0].performClick()
+        Thread.sleep(700)
         compose.onNodeWithTag("play-pause").performClick()
         compose.waitUntil(timeoutMillis = 20_000) {
             runCatching {
