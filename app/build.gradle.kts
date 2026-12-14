@@ -163,6 +163,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(project(":feature:export"))
+    androidTestImplementation(project(":feature:settings"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(project(":core:translation"))
     androidTestImplementation(libs.androidx.test.junit)
