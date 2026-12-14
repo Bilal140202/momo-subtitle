@@ -286,7 +286,9 @@ class StoreShotsTest {
         val clip = File(target.filesDir, title)
         val fromFile = fileAspect(clip)
         val bounds = compose.onNodeWithTag("preview-box").getBoundsInRoot()
-        val boxRatio = bounds.width.value / bounds.height.value
+        val boxWidth = (bounds.right - bounds.left).value
+        val boxHeight = (bounds.bottom - bounds.top).value
+        val boxRatio = boxWidth / boxHeight
         assertEquals("file ratio for $title", expected, fromFile, 0.02f)
         assertEquals("preview box ratio for $title", fromFile, boxRatio, 0.03f)
     }
