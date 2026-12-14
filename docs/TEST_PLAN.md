@@ -70,3 +70,30 @@ therefore stay Korean and the run ends PARTIAL. That is the model gap, not a
 translation bug, and `BilingualProofTest` failing on the opus-mt leg with "the
 caption line should be English" is it showing up. It goes green when a `ko-en`
 pair is published and cataloged.
+
+## A red test is a question about the app first
+
+Three times now, a failing instrumented test has turned out to be a real defect
+behind a plausible test-shaped explanation, and each one would have shipped if the
+test had been relaxed:
+
+- **The 32-bit APK.** `ndk.abiFilters` left armeabi-v7a out while the split still
+  shipped, so the v7a download installed and then died at transcription. The test
+  that caught it looked like a translation failure.
+- **The share-import crash.** A shared file auto-starts a run and the import
+  screen pushes `processing/{runId}`; destroying the activity mid-push made
+  Navigation throw moving an entry from INITIALIZED to DESTROYED and took the
+  process with it.
+- **The invisible transcript.** On a 640x1280 screen the editor laid its caption
+  list out at y=1280 with zero height, because the half above it was a Column with
+  `weight(1f, fill = false)` and a `verticalScroll` inside: a column that scrolls
+  internally measures its whole content and takes every pixel. The app had the
+  transcript and drew it where nobody could see it. The API-35 emulator is tall
+  enough that it never showed.
+
+So before a failing test is made to wait longer, skipped, or reworded: read the
+semantics tree and the database state at the failure. `StudioTest` writes both
+(`studio-no-cue-rows-tree.txt`, `studio-no-cue-rows-db.txt`) and the emulator keeps
+crash.txt, logcat.txt and the memory state for every leg. A diagnostic must not
+change what it photographs either: the first version of that capture sent BACK to
+dismiss the keyboard and photographed the launcher, which cost a wrong diagnosis.
