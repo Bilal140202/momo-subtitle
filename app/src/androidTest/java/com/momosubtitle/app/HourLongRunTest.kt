@@ -49,7 +49,7 @@ import java.util.concurrent.atomic.AtomicReference
  * before the run, and a missing clip is a failed leg, not a quiet skip.
  */
 @RunWith(AndroidJUnit4::class)
-class HourLongRunTest {
+class HourLongRunTest : ComposeTestBase() {
 
     @get:Rule
     val compose = createComposeRule()

@@ -47,7 +47,7 @@ import java.io.File
  * leave their own fixtures behind.
  */
 @RunWith(AndroidJUnit4::class)
-class StoreShotsTest {
+class StoreShotsTest : ComposeTestBase() {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

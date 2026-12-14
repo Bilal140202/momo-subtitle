@@ -34,7 +34,7 @@ import java.io.File
  * "did this get slower" without an opinion.
  */
 @RunWith(AndroidJUnit4::class)
-class StudioSmoothnessTest {
+class StudioSmoothnessTest : ComposeTestBase() {
 
     @get:Rule
     val compose = createComposeRule()

@@ -40,7 +40,7 @@ import java.io.File
  * puts the line back the way it was.
  */
 @RunWith(AndroidJUnit4::class)
-class TimingSplitTest {
+class TimingSplitTest : ComposeTestBase() {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
