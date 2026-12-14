@@ -284,7 +284,7 @@ class TranscriptionJobManager(
                             setStatus(
                                 runId,
                                 RunStatus.TRANSCRIBING,
-                                "Preparing the ${CaptionLanguages.label(targetLanguage)} translator"
+                                "Preparing the ${CaptionLanguages.label(targetLanguage)} translator — captions start when it is ready"
                             )
                             fresh.prepare(source, targetLanguage)
                             fresh

@@ -12,6 +12,7 @@ import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.core.models.ModelCatalog
 import com.momosubtitle.core.models.ModelRepository
+import com.momosubtitle.core.translation.Translation
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.processing.ProcessingScreen
 import kotlinx.coroutines.runBlocking
@@ -39,9 +40,8 @@ class LiveTranslationScreenTest {
     private fun hasDevanagari(s: String) =
         s.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.DEVANAGARI }
 
-    @Test
-    fun hindiCaptionsAppearWhileTheJobRuns() {
-        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+    /** Copies the clip in, makes sure the whisper model is there, starts the run. */
+    private fun startTheRun(): String {
         val clip = File(target.filesDir, "japanese-speech.mp4")
         instrumentation.context.assets.open("japanese-speech.mp4").use { s ->
             clip.outputStream().use { s.copyTo(it) }
@@ -49,8 +49,7 @@ class LiveTranslationScreenTest {
         val models = ModelRepository.shared(target, Graph.settings)
         val spec = ModelCatalog.byId("base-q5_1")!!
         if (!models.isInstalled(spec)) runBlocking { models.download(spec) }
-
-        val runId = runBlocking {
+        return runBlocking {
             Graph.jobController.createAndStartRun(
                 ImportRequest(
                     mediaUri = Uri.fromFile(clip).toString(),
@@ -64,7 +63,9 @@ class LiveTranslationScreenTest {
                 )
             )
         }
+    }
 
+    private fun showTheScreen(runId: String) {
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -72,6 +73,33 @@ class LiveTranslationScreenTest {
                 }
             }
         }
+    }
+
+    /**
+     * Downloads the pair's model before a run, so a test can assert what the
+     * screen does when the engine is ready. Without this the same code passes or
+     * fails depending on whether the download had finished.
+     */
+    private fun warmThePair() {
+        runBlocking {
+            val warm = Translation.engine(target, "ja", "hi")
+            try {
+                warm.prepare("ja", "hi")
+            } finally {
+                warm.close()
+            }
+        }
+    }
+
+    @Test
+    fun hindiCaptionsAppearWhileTheJobRuns() {
+        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+        // A warm run: the pair's model is on the device before the job starts, so
+        // this asserts what the screen does when nothing has to be downloaded. The
+        // cold case is its own test below, because it promises something different.
+        warmThePair()
+        val runId = startTheRun()
+        showTheScreen(runId)
 
         // Wait for the caption list itself to show Devanagari, not for the run to
         // end: the point is that it is there while the job is still going.
@@ -115,6 +143,51 @@ class LiveTranslationScreenTest {
                 val t = s.originalText.orEmpty()
                 t.contains("*") || t.contains("[BLANK_AUDIO]") || t.equals("Music", true)
             }
+        )
+    }
+
+    /**
+     * The first run with a new language pair has to download its model, and that
+     * takes as long as it takes. The promise for that case is not "captions are
+     * live", it is "the screen is never silent": either it says the translator is
+     * being prepared, or a caption has already arrived while the run is going.
+     * Silence is the only failure, because silence is what makes a person decide
+     * the app is broken.
+     */
+    @Test
+    fun aPairThatIsNotReadyNeverLeavesTheScreenSilent() {
+        val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+        val runId = startTheRun()
+        showTheScreen(runId)
+
+        var sawPreparing = false
+        var sawHindiLive = false
+        val deadline = System.currentTimeMillis() + 12 * 60_000
+        while (System.currentTimeMillis() < deadline) {
+            if (!sawPreparing) {
+                sawPreparing = runCatching {
+                    compose.onAllNodesWithText("Preparing the Hindi translator", substring = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+            }
+            val status = RunStatus.safe(runBlocking { Graph.database.runDao().get(runId)?.status })
+            val segments = runBlocking { Graph.database.segmentDao().forRun(runId) }
+            if (segments.any { hasDevanagari(it.englishText) }) {
+                sawHindiLive = status != RunStatus.DONE && status != RunStatus.PARTIAL &&
+                    status != RunStatus.FAILED
+            }
+            if (sawPreparing || sawHindiLive) break
+            if (status == RunStatus.DONE || status == RunStatus.PARTIAL || status == RunStatus.FAILED) break
+            Thread.sleep(1_000)
+        }
+        capture(outDir, "progress-hindi-cold.png")
+        File(outDir, "progress-hindi-cold.txt").writeText(
+            "saw preparing: $sawPreparing\nsaw Hindi live: $sawHindiLive\n" +
+                "status now: ${runBlocking { Graph.database.runDao().get(runId)?.status }}\n"
+        )
+        assertTrue(
+            "the screen never said it was preparing the translator, and no caption arrived while the run was going",
+            sawPreparing || sawHindiLive
         )
     }
 
