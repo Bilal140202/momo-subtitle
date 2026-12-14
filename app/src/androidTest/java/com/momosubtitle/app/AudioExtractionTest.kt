@@ -53,6 +53,11 @@ class AudioExtractionTest {
         report.appendLine("clip: ${clip.name} ${clip.length()} bytes, ${sourceMs / 1000} s of audio")
         report.appendLine("wav: ${wav.length()} bytes, expected about $expectedBytes, ${result.durationMs / 1000} s")
         report.appendLine("extraction: $elapsedMs ms, ${"%.3f".format(ratio)} s of work per s of audio")
+        report.appendLine(
+            "decoder waits: ${result.waits} for ${result.waitedMs} ms " +
+                "(${if (elapsedMs > 0) result.waitedMs * 100 / elapsedMs else 0}% of the stage), " +
+                "${result.frames} output buffers"
+        )
         File(outDir, "audio-extraction-report.txt").writeText(report.toString())
 
         val legs = listOf(

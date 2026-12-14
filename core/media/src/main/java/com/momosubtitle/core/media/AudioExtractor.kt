@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.SystemClock
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.BufferedOutputStream
@@ -23,7 +24,14 @@ import kotlin.math.roundToLong
  */
 class AudioExtractor(private val context: Context) {
 
-    data class ExtractResult(val wavFile: File, val durationMs: Long)
+    data class ExtractResult(
+        val wavFile: File,
+        val durationMs: Long,
+        /** Time spent waiting for the decoder, and how many times it was asked. */
+        val waitedMs: Long = 0,
+        val waits: Int = 0,
+        val frames: Int = 0
+    )
 
     fun probeDurationMs(uri: Uri): Long {
         val retriever = MediaMetadataRetriever()
@@ -49,6 +57,9 @@ class AudioExtractor(private val context: Context) {
         if (outFile.exists()) outFile.delete()
 
         var writtenSamples = 0L
+        var waitedMs = 0L
+        var waits = 0
+        var frames = 0
         val ex = extractor
         try {
             ex.setDataSource(context, uri, null)
@@ -124,10 +135,15 @@ class AudioExtractor(private val context: Context) {
                     val info = MediaCodec.BufferInfo()
                     var inputDone = false
                     var outputDone = false
-
+                    // Poll both directions with a zero timeout and only sleep when
+                    // neither has anything, instead of waiting 10 ms on the output
+                    // for every frame. An AAC frame is about 23 ms of audio, so an
+                    // hour is about 159,000 frames: one 10 ms stall per frame is
+                    // 1,590 seconds, which is exactly what this stage used to cost.
                     while (!outputDone) {
+                        var progressed = false
                         if (!inputDone) {
-                            val inIdx = codec.dequeueInputBuffer(10_000)
+                            val inIdx = codec.dequeueInputBuffer(0)
                             if (inIdx >= 0) {
                                 val ib = codec.getInputBuffer(inIdx)!!
                                 val size = ex.readSampleData(ib, 0)
@@ -138,15 +154,17 @@ class AudioExtractor(private val context: Context) {
                                     codec.queueInputBuffer(inIdx, 0, size, ex.sampleTime, 0)
                                     ex.advance()
                                 }
+                                progressed = true
                             }
                         }
-                        val outIdx = codec.dequeueOutputBuffer(info, 10_000)
+                        val outIdx = codec.dequeueOutputBuffer(info, 0)
                         when {
                             outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                                 val of = codec.outputFormat
                                 srcRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                                 srcChannels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                                 resampler.reset(srcRate)
+                                progressed = true
                             }
                             outIdx >= 0 -> {
                                 val ob = codec.getOutputBuffer(outIdx)!!
@@ -154,6 +172,7 @@ class AudioExtractor(private val context: Context) {
                                     val shorts = ShortArray(info.size / 2)
                                     ob.order(ByteOrder.nativeOrder()).asShortBuffer().get(shorts, 0, shorts.size)
                                     emit(shorts, srcChannels, resampler)
+                                    frames++
                                 }
                                 codec.releaseOutputBuffer(outIdx, false)
                                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
@@ -164,8 +183,17 @@ class AudioExtractor(private val context: Context) {
                                         onProgress(pct / 100.0f)
                                     }
                                 }
+                                progressed = true
                             }
-                            else -> Unit // TRY_AGAIN_LATER
+                        }
+                        if (!progressed && !outputDone) {
+                            // The decoder has nothing for us yet. Wait a short beat
+                            // rather than spinning, and count it so the cost of
+                            // waiting is visible instead of inferred.
+                            val before = SystemClock.elapsedRealtime()
+                            codec.dequeueOutputBuffer(info, 2)
+                            waitedMs += SystemClock.elapsedRealtime() - before
+                            waits++
                         }
                     }
                 } finally {
@@ -181,7 +209,13 @@ class AudioExtractor(private val context: Context) {
 
         WavFile.patchDataSize(outFile, writtenSamples * WavFile.BYTES_PER_SAMPLE)
         val durationMs = writtenSamples * 1000 / WavFile.SAMPLE_RATE
-        return ExtractResult(outFile, durationMs)
+        return ExtractResult(
+            wavFile = outFile,
+            durationMs = durationMs,
+            waitedMs = waitedMs,
+            waits = waits,
+            frames = frames
+        )
     }
 
     /**
