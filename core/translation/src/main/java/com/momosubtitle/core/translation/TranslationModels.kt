@@ -24,20 +24,27 @@ data class TranslationDirection(
      */
     val decoderWithPast: ModelFile? = null,
     /**
-     * The vocabulary the input is read with. Helsinki's pairs ship two - one per
-     * side - because the two languages do not share pieces: hi->en reads Hindi
-     * with a 1,057,690-byte vocabulary and writes English with an 813,128-byte
-     * one. Segmenting one side against the other's pieces gives sentences that
-     * look nearly right and are wrong, which is the worst kind of wrong.
+     * The pair's one vocabulary. A Marian export folds both sentencepiece models
+     * into a single joint id space (61,127 pieces for the Hindi/English pairs)
+     * and the decoder's logits are indexed by it, so both sides read this one
+     * table. A table per side built from source.spm and target.spm gives 32,000
+     * rows each in a different order, so every id lands on the wrong piece and
+     * the output is word salad in the right language.
      */
     val vocab: ModelFile,
-    /** The vocabulary the output is written with, when the pair has its own. */
-    val targetVocab: ModelFile? = null,
+    /**
+     * Where the decoder starts: the model's pad id, which is 61126 for the
+     * Hindi/English pairs and 60715 for ja->en. Starting on another pair's id
+     * produces fluent-looking nonsense, so it travels with the direction.
+     */
+    val startToken: Long,
+    /** The id the decoder stops at. */
+    val eosToken: Int = 0,
     /** The release this direction's files were published in. */
     val tag: String = "mt-models-v1"
 ) {
     val files: List<ModelFile>
-        get() = listOfNotNull(encoder, decoder, decoderWithPast, vocab, targetVocab)
+        get() = listOfNotNull(encoder, decoder, decoderWithPast, vocab)
     val bytes: Long get() = files.sumOf { it.bytes }
 }
 
@@ -60,6 +67,7 @@ object TranslationModels {
      */
     private const val TAG_V1 = "mt-models-v1"
     private const val TAG_V2 = "mt-models-v2"
+    private const val TAG_V3 = "mt-models-v3"
 
     private fun file(tag: String, prefix: String, name: String, bytes: Long, sha256: String) =
         ModelFile(name, bytes, sha256, ModelSource.url(tag, "$prefix-$name"))
@@ -71,44 +79,39 @@ object TranslationModels {
         encoder = file(TAG_V1, "ja-en", "encoder.onnx", 50_705_822, "345262b16bcdda1468b0f3380c112b7ce79f731176b4b1d21f6edd5b2ae0d25c"),
         decoder = file(TAG_V1, "ja-en", "decoder.onnx", 57_631_042, "ec639efdbb8dd9a5c458ab3aeeaee34402b21200eb9c24a95a32a16f0bb22d66"),
         decoderWithPast = file(TAG_V1, "ja-en", "decoder_with_past.onnx", 54_359_578, "f03825137d2888d654777c9011ff043fe8cd213539c62d054054ae8c7fcee70c"),
-        vocab = file(TAG_V1, "ja-en", "vocab.tsv", 1_779_027, "9fc128f7d540ebcd5d254cde3ba119f745c9e7af22c0e899e34afd0d07bb183e")
+        vocab = file(TAG_V1, "ja-en", "vocab.tsv", 1_779_027, "9fc128f7d540ebcd5d254cde3ba119f745c9e7af22c0e899e34afd0d07bb183e"),
+        startToken = 60715L
     )
 
     /**
-     * English to Hindi, rebuilt by the pair workflow with both of its
-     * vocabularies. The pair this replaced shipped one merged vocabulary and
-     * produced Hindi that kept the content words and lost the grammar -
-     * "पहली बात मैं के बारे में" for "the first thing I want to ask about" - which
-     * is what a decoder writing through the wrong piece space looks like.
+     * English to Hindi, built by the pair workflow. Both Hindi pairs now carry
+     * the export's own joint vocabulary and their own decoder start id, which is
+     * what the earlier attempts got wrong: a per-side vocabulary put every id on
+     * the wrong piece, and a borrowed start id (60715, which belongs to ja->en)
+     * started the decoder somewhere it does not begin.
      */
     val EN_HI = TranslationDirection(
         id = "en-hi",
         source = "en",
         target = "hi",
-        encoder = file(TAG_V2, "en-hi", "encoder.onnx", 51_199_587, "d5f533ff44f4237856fac77ba24cd7c4db91b914e8f5c4bfaeca39c85618bd58"),
-        decoder = file(TAG_V2, "en-hi", "decoder.onnx", 89_785_806, "ac453f70926d78832691283949c806f957f9590df03b27911b211c0d9a953ff3"),
-        decoderWithPast = file(TAG_V2, "en-hi", "decoder_with_past.onnx", 86_535_688, "db52ab19bb0c8770d643db671448e6509f060b92c7e9549d11cf5633f13b2254"),
-        vocab = file(TAG_V2, "en-hi", "source-vocab.tsv", 950_141, "2a22deca32c39605290da091675a474097cb1744eea7cad7b2967520ff9f23c2"),
-        targetVocab = file(TAG_V2, "en-hi", "target-vocab.tsv", 1_205_588, "f4761960f7ead6b8b17b98a3338a286033eb589b788312892283a456e9458752"),
-        tag = TAG_V2
+        encoder = file(TAG_V3, "en-hi", "encoder.onnx", 51_199_587, "d5f533ff44f4237856fac77ba24cd7c4db91b914e8f5c4bfaeca39c85618bd58"),
+        decoder = file(TAG_V3, "en-hi", "decoder.onnx", 89_785_806, "ac453f70926d78832691283949c806f957f9590df03b27911b211c0d9a953ff3"),
+        decoderWithPast = file(TAG_V3, "en-hi", "decoder_with_past.onnx", 86_535_688, "db52ab19bb0c8770d643db671448e6509f060b92c7e9549d11cf5633f13b2254"),
+        vocab = file(TAG_V3, "en-hi", "vocab.tsv", 1_004_873, "b975dff0e9c21856926f62a5af25695419697cc6802bfd81b4bdc773a507c15c"),
+        startToken = 61949L,
+        tag = TAG_V3
     )
 
-    /**
-     * Hindi to English, exported and quantised by the pair workflow on a runner
-     * (the workspace cannot hold the fp32 graph in memory to quantise it). This
-     * pair is the first one built with both of its vocabularies, and the first
-     * whose export produced the with-past decoder, so it decodes with the cache.
-     */
     val HI_EN = TranslationDirection(
         id = "hi-en",
         source = "hi",
         target = "en",
-        encoder = file(TAG_V2, "hi-en", "encoder.onnx", 50_778_211, "34e3f933ee66232304b5a13f79849dc413f3db7f5693c0ff9a62281c4cad441e"),
-        decoder = file(TAG_V2, "hi-en", "decoder.onnx", 88_939_762, "839bfd4cd02e03a8dddc410a9b863a29bf4dedfe3a6ac182dce9b31c311a043e"),
-        decoderWithPast = file(TAG_V2, "hi-en", "decoder_with_past.onnx", 85_689_644, "ec7b5ee698e57de9f65f42702a82e1f083ecb9bf6f3ff2f6004a31d8cfeb57ad"),
-        vocab = file(TAG_V2, "hi-en", "source-vocab.tsv", 1_195_410, "0add0eea4a7dd23391b37c1e4bb5dbc6417319a94ed55a4fe1ae9faf635e34d0"),
-        targetVocab = file(TAG_V2, "hi-en", "target-vocab.tsv", 950_653, "a6e1bd9d11dc52a274df44c14498ee1d1f6b8f5d78d38cd6dd00536a25d2b15d"),
-        tag = TAG_V2
+        encoder = file(TAG_V3, "hi-en", "encoder.onnx", 50_778_211, "34e3f933ee66232304b5a13f79849dc413f3db7f5693c0ff9a62281c4cad441e"),
+        decoder = file(TAG_V3, "hi-en", "decoder.onnx", 88_939_762, "839bfd4cd02e03a8dddc410a9b863a29bf4dedfe3a6ac182dce9b31c311a043e"),
+        decoderWithPast = file(TAG_V3, "hi-en", "decoder_with_past.onnx", 85_689_644, "ec7b5ee698e57de9f65f42702a82e1f083ecb9bf6f3ff2f6004a31d8cfeb57ad"),
+        vocab = file(TAG_V3, "hi-en", "vocab.tsv", 987_518, "dde3dd53781117cae358a960e32b5d33f27c226f4e4cc921d1558dc1c9a9c017"),
+        startToken = 61126L,
+        tag = TAG_V3
     )
 
     val directions: List<TranslationDirection> = listOf(JA_EN, EN_HI, HI_EN)

@@ -32,11 +32,11 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val decoder: OrtSession,
         val decoderWithPast: OrtSession?,
         val tokenizer: UnigramTokenizer,
-        /** The target side's vocabulary, or the same one when the pair shares it. */
-        val outTokenizer: UnigramTokenizer,
         val hiddenSize: Long,
         val startToken: Long,
         val eosToken: Int,
+        /** Marian's pad id, which is also where the decoder starts. */
+        val padToken: Int,
         val pastInputs: List<String>,
         val pastOutputs: List<String>,
         val firstOutputs: List<String>
@@ -65,14 +65,10 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val decoderWithPast = direction.decoderWithPast?.let {
             env.createSession(File(dir, it.name).absolutePath, options)
         }
+        // One table for both sides: the export's vocabulary is a joint id space
+        // that the decoder's logits are indexed by, so the input is segmented and
+        // the output read back through the same file.
         val tokenizer = UnigramTokenizer(File(dir, direction.vocab.name))
-        // Two vocabularies when the pair has them: the input is segmented with
-        // the source side's pieces, the output read back with the target side's.
-        // One shared vocabulary is only right when both sides really are the
-        // same language, and Helsinki's pairs are not.
-        val outTokenizer = direction.targetVocab
-            ?.let { UnigramTokenizer(File(dir, it.name)) }
-            ?: tokenizer
 
         // The graphs are fixed: one encoder output, and the decoder's cache
         // tensors come in pairs per layer. Reading the names once means a
@@ -94,10 +90,10 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             decoder = decoder,
             decoderWithPast = decoderWithPast,
             tokenizer = tokenizer,
-            outTokenizer = outTokenizer,
             hiddenSize = hiddenSize,
-            startToken = 60715L,
-            eosToken = 0,
+            startToken = direction.startToken,
+            eosToken = direction.eosToken,
+            padToken = direction.startToken.toInt(),
             pastInputs = pastInputs,
             pastOutputs = pastOutputs,
             firstOutputs = firstOutputs
@@ -165,7 +161,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                     var next = -1
                     session.run(inputs).use { result ->
                         val logits = result.get("logits").get() as OnnxTensor
-                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt())
+                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt(), d.padToken)
                         val names = if (first) d.firstOutputs else d.pastOutputs
                         for (name in names) {
                             val tensor = result.get(name).get() as OnnxTensor
@@ -173,7 +169,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                         }
                     }
                     perStep.forEach { it.close() }
-                    if (next == d.eosToken || next == PAD_TOKEN) break
+                    if (next == d.eosToken || next == d.padToken) break
                     out.add(next)
                     lastToken = next.toLong()
                     decoderSeq += 1
@@ -183,7 +179,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                 mask.close()
                 hiddenTensor.close()
             }
-            d.outTokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+            d.tokenizer.decode(out, special = setOf(d.eosToken, d.padToken))
         }
 
     /**
@@ -207,7 +203,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                     inputs["encoder_hidden_states"] = hiddenTensor
                     d.decoder.run(inputs).use { result ->
                         val logits = result.get("logits").get() as OnnxTensor
-                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt())
+                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt(), d.padToken)
                     }
                 } finally {
                     idsTensor.close()
@@ -220,10 +216,10 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             mask.close()
             hiddenTensor.close()
         }
-        return d.outTokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+        return d.tokenizer.decode(out, special = setOf(d.eosToken, d.padToken))
     }
 
-    private fun argmaxLastRow(logits: FloatArray, vocab: Int): Int {
+    private fun argmaxLastRow(logits: FloatArray, vocab: Int, padToken: Int): Int {
         val offset = logits.size - vocab
         var best = 0
         var bestScore = Float.NEGATIVE_INFINITY
@@ -231,7 +227,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             // The pad token is what Marian starts from and must never be emitted:
             // without this the model picks it on the first step and the caption
             // comes back empty.
-            if (i == PAD_TOKEN) continue
+            if (i == padToken) continue
             val v = logits[offset + i]
             if (v > bestScore) {
                 bestScore = v
@@ -265,6 +261,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
 
     private companion object {
         const val MAX_TOKENS = 96
+        /** ja->en's pad id, kept only as the value that pair's direction carries. */
         const val PAD_TOKEN = 60715
         const val HEADS = 8L
         const val HEAD_DIM = 64L
