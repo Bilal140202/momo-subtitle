@@ -172,7 +172,9 @@ fun HomeScreen(
                 color = Slate500,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = Spacing.lg)
+                // A little air underneath, so the line does not sit on the
+                // stats row below it.
+                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm)
             )
         }
 
