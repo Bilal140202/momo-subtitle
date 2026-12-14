@@ -15,7 +15,14 @@ data class TranslationDirection(
     val target: String,
     val encoder: ModelFile,
     val decoder: ModelFile,
-    val decoderWithPast: ModelFile,
+    /**
+     * The decoder that takes its own cache back in. Optional: today's exporters
+     * give an encoder and one decoder, and the engine decodes without a cache in
+     * that case. Pairs that ship it keep using it - a pair that suddenly got
+     * slower because the engine ignored the graph it shipped with would be a
+     * regression nobody asked for.
+     */
+    val decoderWithPast: ModelFile? = null,
     /**
      * The vocabulary the input is read with. Helsinki's pairs ship two - one per
      * side - because the two languages do not share pieces: hi->en reads Hindi

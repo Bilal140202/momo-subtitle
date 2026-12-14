@@ -30,7 +30,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val direction: TranslationDirection,
         val encoder: OrtSession,
         val decoder: OrtSession,
-        val decoderWithPast: OrtSession,
+        val decoderWithPast: OrtSession?,
         val tokenizer: UnigramTokenizer,
         /** The target side's vocabulary, or the same one when the pair shares it. */
         val outTokenizer: UnigramTokenizer,
@@ -62,7 +62,9 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }
         val encoder = env.createSession(File(dir, direction.encoder.name).absolutePath, options)
         val decoder = env.createSession(File(dir, direction.decoder.name).absolutePath, options)
-        val decoderWithPast = env.createSession(File(dir, direction.decoderWithPast.name).absolutePath, options)
+        val decoderWithPast = direction.decoderWithPast?.let {
+            env.createSession(File(dir, it.name).absolutePath, options)
+        }
         val tokenizer = UnigramTokenizer(File(dir, direction.vocab.name))
         // Two vocabularies when the pair has them: the input is segmented with
         // the source side's pieces, the output read back with the target side's.
@@ -76,12 +78,14 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         // tensors come in pairs per layer. Reading the names once means a
         // different pair cannot silently use the wrong ones.
         val hiddenSize = 512L
-        val pastInputs = decoderWithPast.inputNames
-            .filter { it.startsWith("past_key_values") }
-            .sorted()
-        val pastOutputs = decoderWithPast.outputNames
-            .filter { it.startsWith("present") }
-            .sorted()
+        val pastInputs = decoderWithPast?.inputNames
+            ?.filter { it.startsWith("past_key_values") }
+            ?.sorted()
+            .orEmpty()
+        val pastOutputs = decoderWithPast?.outputNames
+            ?.filter { it.startsWith("present") }
+            ?.sorted()
+            .orEmpty()
         val firstOutputs = decoder.outputNames.filter { it.startsWith("present") }.sorted()
 
         Loaded(
@@ -115,6 +119,14 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                 hidden = readFloats(result.get("last_hidden_state").get() as OnnxTensor)
             }
             encoderInputs.values.forEach { it.close() }
+
+            // No with-past graph: decode by feeding the whole prefix to the one
+            // decoder every step. Slower per line and correct, which is the right
+            // trade for subtitle lines, and it keeps a 55 MB file out of every
+            // download.
+            if (d.decoderWithPast == null) {
+                return@withContext decodeWithoutCache(d, ids, hidden, seq)
+            }
 
             val hiddenTensor = floatTensor(hidden, longArrayOf(1, seq, d.hiddenSize))
             val mask = longTensor(LongArray(ids.size) { 1L }, longArrayOf(1, seq))
@@ -174,6 +186,43 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             d.outTokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
         }
 
+    /**
+     * Decoding without a cache: every step re-runs the decoder over the tokens so
+     * far. No past inputs, no present outputs to carry, so one graph is enough.
+     */
+    private fun decodeWithoutCache(d: Loaded, ids: LongArray, hidden: FloatArray, seq: Long): String {
+        val hiddenTensor = floatTensor(hidden, longArrayOf(1, seq, d.hiddenSize))
+        val mask = longTensor(LongArray(ids.size) { 1L }, longArrayOf(1, seq))
+        val tokens = ArrayList<Long>()
+        tokens.add(d.startToken)
+        val out = ArrayList<Int>()
+        try {
+            for (step in 0 until MAX_TOKENS) {
+                val idsTensor = longTensor(tokens.toLongArray(), longArrayOf(1, tokens.size.toLong()))
+                var next = -1
+                try {
+                    val inputs = HashMap<String, OnnxTensor>()
+                    inputs["encoder_attention_mask"] = mask
+                    inputs["input_ids"] = idsTensor
+                    inputs["encoder_hidden_states"] = hiddenTensor
+                    d.decoder.run(inputs).use { result ->
+                        val logits = result.get("logits").get() as OnnxTensor
+                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt())
+                    }
+                } finally {
+                    idsTensor.close()
+                }
+                if (next < 0 || next == d.eosToken) break
+                out.add(next)
+                tokens.add(next.toLong())
+            }
+        } finally {
+            mask.close()
+            hiddenTensor.close()
+        }
+        return d.outTokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+    }
+
     private fun argmaxLastRow(logits: FloatArray, vocab: Int): Int {
         val offset = logits.size - vocab
         var best = 0
@@ -209,7 +258,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         loaded.values.forEach {
             runCatching { it.encoder.close() }
             runCatching { it.decoder.close() }
-            runCatching { it.decoderWithPast.close() }
+            runCatching { it.decoderWithPast?.close() }
         }
         loaded.clear()
     }
