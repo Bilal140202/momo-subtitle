@@ -173,7 +173,12 @@ fun ExportScreen(
                 onCancel = { Graph.export.cancel(context) }
             )
 
-            job.savedName != null -> DoneExport(
+            // Only this project's own file counts as done here. The job state is
+            // process-wide, so without this the screen for one project showed the
+            // finished card for whatever was exported last - a screenshot caught
+            // it saying "Saved notification-captions.mp4" at the top of
+            // export-clip.mp4's screen.
+            job.savedName != null && job.savedName == outputName() -> DoneExport(
                 name = job.savedName!!,
                 uri = job.savedUri?.let(Uri::parse),
                 captions = cues.size,
