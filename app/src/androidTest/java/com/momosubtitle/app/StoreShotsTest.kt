@@ -10,13 +10,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.database.ProjectEntity
+import com.momosubtitle.core.database.SegmentEntity
 import com.momosubtitle.core.database.TranscriptionRunEntity
 import com.momosubtitle.core.media.Thumbnailer
 import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.editor.EditorScreen
 import com.momosubtitle.feature.home.HomeScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -136,6 +141,68 @@ class StoreShotsTest {
         compose.waitForIdle()
         Thread.sleep(1_200)
         capture("store-home.png")
+    }
+
+    /**
+     * Studio, with the footage running under the caption box.
+     *
+     * The earlier studio frames showed the caption over the player's empty
+     * background, which sells nothing: the screen has to have a picture in it.
+     * This uses the scam-call short, which carries no burned-in captions of its
+     * own, so the only subtitle in the frame is the one the app drew.
+     */
+    @Test
+    fun theStudioScreenIsCapturedPlaying() {
+        val demo = Demo("store-studio", "demo-scam-call.mp4", "Scam Call.mp4", 30.0)
+        seed(demo, clipOnDisk(demo))
+        val runId = "${demo.id}-run"
+        runBlocking {
+            Graph.database.segmentDao().insertAll(
+                listOf(
+                    SegmentEntity(
+                        runId = runId,
+                        seq = 0,
+                        startMs = 1_200,
+                        endMs = 4_600,
+                        englishText = "Send the money and the prize is yours.",
+                        originalText = "\u092a\u0948\u0938\u0947 \u092d\u0947\u091c\u094b, \u0907\u0928\u093e\u092e \u092a\u0915\u094d\u0915\u093e \u0939\u0948",
+                        sourceChunk = 0
+                    ),
+                    SegmentEntity(
+                        runId = runId,
+                        seq = 1,
+                        startMs = 4_600,
+                        endMs = 8_000,
+                        englishText = "He asked for one more transfer.",
+                        originalText = "\u0909\u0938\u0928\u0947 \u090f\u0915 \u0914\u0930 \u091f\u094d\u0930\u093e\u0902\u0938\u092b\u0930 \u092e\u093e\u0902\u0917\u093e",
+                        sourceChunk = 0
+                    )
+                )
+            )
+        }
+
+        hideNavigationBars(compose.activity)
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    EditorScreen(runId = runId, onBack = {})
+                }
+            }
+        }
+
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
+        // Play, then let the picture and the playhead both move: a shot taken at
+        // zero with the player paused is a shot of the player's background.
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(2_500)
+        compose.waitForIdle()
+        Thread.sleep(1_000)
+        capture("store-studio.png")
     }
 
     /**
