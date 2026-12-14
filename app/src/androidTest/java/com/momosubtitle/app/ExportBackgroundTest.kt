@@ -123,6 +123,15 @@ class ExportBackgroundTest {
         Thread.sleep(1_500)
         var taskRemoved = !taskInRecents()
         if (!taskRemoved) {
+            // background-task-removed.png shows the card moved but still in the
+            // strip: a 180 ms drag lifts the card without crossing the dismissal
+            // threshold on this image. A short fast fling from lower down is what
+            // a finger actually does.
+            shell("input swipe ${w / 2} ${h * 4 / 5} ${w / 2} ${h / 20} 60")
+            Thread.sleep(1_500)
+            taskRemoved = !taskInRecents()
+        }
+        if (!taskRemoved) {
             // A different card position on some builds: try the other way up.
             shell("input swipe ${w / 2} ${h / 2} ${w / 2} ${h} 200")
             Thread.sleep(1_500)
