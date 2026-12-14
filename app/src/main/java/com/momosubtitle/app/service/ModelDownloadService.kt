@@ -239,8 +239,8 @@ class ModelDownloadService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "downloads"
-        private const val NOTIFICATION_ID = 42
-        private const val FINAL_NOTIFICATION_ID = 43
+        private const val NOTIFICATION_ID = NotificationIds.MODEL_ONGOING
+        private const val FINAL_NOTIFICATION_ID = NotificationIds.MODEL_DONE
         private const val REQUEST_CANCEL = 4
         private const val NOTIFY_INTERVAL_MS = 500L
         private const val EXTRA_MODEL_ID = "modelId"

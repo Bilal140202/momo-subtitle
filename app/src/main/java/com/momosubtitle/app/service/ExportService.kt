@@ -297,8 +297,8 @@ class ExportService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "export"
-        private const val NOTIFICATION_ONGOING = 42
-        private const val NOTIFICATION_DONE = 43
+        private const val NOTIFICATION_ONGOING = NotificationIds.EXPORT_ONGOING
+        private const val NOTIFICATION_DONE = NotificationIds.EXPORT_DONE
         private const val REQUEST_OPEN = 11
         private const val REQUEST_CANCEL = 12
         private const val REQUEST_PLAY = 13
