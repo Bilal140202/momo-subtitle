@@ -62,22 +62,37 @@ class ExportScreenTest {
         // Four seconds of video burns in about two, which is too short to watch a
         // percentage move or a time left appear. The harness pushes a longer clip
         // and the test uses it when it is there.
+        // Real footage when the store library ships with the test build: the
+        // done screen shows the exported file's own first frame, and colour bars
+        // in that thumbnail tell a stranger nothing. The generated clip stays as
+        // the fallback, so the burn assertions still have a long clip to watch.
+        val demoAsset = runCatching {
+            instrumentation.context.assets.open("demo-in-this-town.mp4")
+        }.getOrNull()
         val longAsset = runCatching { instrumentation.context.assets.open("long-clip.mp4") }.getOrNull()
-        val clip = File(target.filesDir, if (longAsset != null) "long-clip.mp4" else "export-clip.mp4")
-        (longAsset ?: instrumentation.context.assets.open("sample.mp4")).use { input ->
+        val chosen = demoAsset ?: longAsset
+        val clip = File(target.filesDir, if (chosen != null) "export-clip-long.mp4" else "export-clip.mp4")
+        (chosen ?: instrumentation.context.assets.open("sample.mp4")).use { input ->
             clip.outputStream().use { input.copyTo(it) }
         }
-        val longClip = longAsset != null
+        val longClip = chosen != null
         val destination = File(target.filesDir, "export-result.mp4")
         destination.delete()
 
         val cues = if (longClip) {
-            (0 until 13).map { i ->
-                Cue(
-                    i * 3_000L,
-                    i * 3_000L + 2_600,
-                    listOf("Line ${i + 1}: the winter launch moved twice and the team still shipped.")
-                )
+            listOf(
+                "So the first thing I want to ask about is the winter launch.",
+                "We moved it twice and the team still shipped on time.",
+                "Nobody outside the room knew how close it was.",
+                "Two weeks before, the whole thing was still in pieces.",
+                "The fix came from someone who had never worked on it before.",
+                "He asked for one more day and got an hour.",
+                "That hour turned out to be the whole difference.",
+                "By the Friday it looked like it had always been planned.",
+                "The lesson is not about planning. It is about who you ask.",
+                "They asked the person closest to the problem."
+            ).mapIndexed { i, line ->
+                Cue(i * 3_000L, i * 3_000L + 2_800, listOf(line))
             }
         } else {
             listOf(
