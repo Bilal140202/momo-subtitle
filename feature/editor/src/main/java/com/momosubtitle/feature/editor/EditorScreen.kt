@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -420,16 +419,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         }
 
         if (project != null) {
-            // The player, the editing card and the style chips used to take the
-            // whole screen, which left the caption list with no height at all:
-            // it composed one row and clipped it. Bounded and scrollable here,
-            // so the list below always keeps room.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-            ) {
+            // The player and its transport, on their own. The editing card used
+            // to live in here behind a scroll, which is how the nudge controls
+            // and then the play button itself ended up below the fold: a finger
+            // landed on whatever was drawn there and nothing happened. The card
+            // is a fixed part of the screen now and this holds only the player,
+            // so nothing needs scrolling and nothing can be clipped.
+            Column(Modifier.fillMaxWidth()) {
             // ---- Player, with the caption drawn by the export's own renderer ----
             var boxWidth by remember { mutableStateOf(0) }
             var boxHeight by remember { mutableStateOf(0) }
@@ -441,7 +437,9 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             // Leave room for the transport row and a couple of caption lines: at
             // half the screen height a portrait preview pushed the play button
             // out of the frame entirely, and the preview is not the whole screen.
-            val heightLimit = config.screenHeightDp.dp * 0.4f
+            // Enough for the preview, and no more: the card below it is fixed,
+            // so a taller preview would push the transport row out of sight.
+            val heightLimit = config.screenHeightDp.dp * 0.3f
             val previewWidth = if (widthLimit / previewAspect > heightLimit) {
                 heightLimit * previewAspect
             } else {

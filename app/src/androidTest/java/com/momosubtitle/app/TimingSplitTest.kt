@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -126,6 +127,10 @@ class TimingSplitTest {
         // than sleeping for a fixed time and hoping the playhead is where it
         // should be. The button is enabled only while the playhead is inside the
         // line with room on both sides, so its enabled state is the signal.
+        // The transport has to be on screen, not merely present: a clipped play
+        // button swallows the touch and the failure then looks like a player
+        // that will not start.
+        compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
         // Say what the screen actually shows three seconds after pressing play,
         // instead of only failing on the wait. The playhead's own text is the
@@ -150,6 +155,10 @@ class TimingSplitTest {
                 true
             }.getOrDefault(false)
         }
+        // The transport has to be on screen, not merely present: a clipped play
+        // button swallows the touch and the failure then looks like a player
+        // that will not start.
+        compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
         Thread.sleep(400)
         capture("studio-split-before.png")
@@ -263,6 +272,10 @@ class TimingSplitTest {
         // punctuation rule is the one under test.
         compose.onAllNodesWithTag("cue-row")[0].performClick()
         Thread.sleep(700)
+        // The transport has to be on screen, not merely present: a clipped play
+        // button swallows the touch and the failure then looks like a player
+        // that will not start.
+        compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
         compose.waitUntil(timeoutMillis = 20_000) {
             runCatching {
@@ -270,6 +283,10 @@ class TimingSplitTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        // The transport has to be on screen, not merely present: a clipped play
+        // button swallows the touch and the failure then looks like a player
+        // that will not start.
+        compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
         Thread.sleep(400)
 
