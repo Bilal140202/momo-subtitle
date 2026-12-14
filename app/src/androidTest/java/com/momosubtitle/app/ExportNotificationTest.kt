@@ -106,7 +106,12 @@ class ExportNotificationTest {
         val deadline = System.currentTimeMillis() + 4 * 60_000
         var done: StatusBarNotification? = null
         while (System.currentTimeMillis() < deadline) {
-            done = active().firstOrNull { it.id == NotificationIds.EXPORT_DONE }
+            // The channel matters as much as the id: with the ids collided, an
+            // unrelated notification on another channel carried the same number
+            // and this loop stopped on it while the export was still running.
+            done = active().firstOrNull {
+                it.id == NotificationIds.EXPORT_DONE && it.notification.channelId == exportChannel
+            }
             if (done != null) break
             Thread.sleep(500)
         }
@@ -130,7 +135,9 @@ class ExportNotificationTest {
             it.id == NotificationIds.EXPORT_ONGOING ||
                 (ongoing(it.notification) && it.notification.channelId == exportChannel)
         }
-        val standIn = after.firstOrNull { it.id == NotificationIds.MODEL_DONE }
+        val standIn = after.firstOrNull {
+            it.id == NotificationIds.MODEL_DONE && it.notification.channelId == downloadsChannel
+        }
         val standInTitleNow = standIn?.let { title(it.notification) }
 
         report.appendLine("export notifications left: ${exportOnes.size}")
