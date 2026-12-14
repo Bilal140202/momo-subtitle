@@ -178,7 +178,8 @@ class TimingSplitTest {
                 .count { node -> node.config[SemanticsProperties.Text].any { it.text == line } }
         )
 
-        // Selecting the first half shows the first half's own words.
+        // Selecting the first half shows the first half's own words, and the
+        // selected row is scrolled into view rather than left behind the card.
         compose.onAllNodesWithTag("cue-row")[0].performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
             runCatching {
@@ -187,6 +188,16 @@ class TimingSplitTest {
                 true
             }.getOrDefault(false)
         }
+        // The row being edited has to be on screen, not just selected.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onAllNodesWithText(first.englishText, substring = true)
+                    .fetchSemanticsNodes()
+                    .any { node -> node.boundsInRoot.height > 0f }
+                true
+            }.getOrDefault(false)
+        }
+        compose.onAllNodesWithTag("cue-row")[0].assertIsDisplayed()
         Thread.sleep(400)
 
         Thread.sleep(600)

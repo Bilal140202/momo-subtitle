@@ -226,6 +226,16 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         if (!fieldFocused) draft = target?.englishText.orEmpty()
     }
 
+    // Keep the line being edited in sight. Tapping a row, splitting it or
+    // selecting it with the playhead can all leave it behind the card, and
+    // editing something you cannot see while the row below it is fully visible
+    // is its own kind of hidden control.
+    LaunchedEffect(target?.id, target?.startMs) {
+        val line = target ?: return@LaunchedEffect
+        val index = ordered.indexOfFirst { it.id == line.id }
+        if (index >= 0) listState.animateScrollToItem(index)
+    }
+
     fun commitSession() {
         val before = sessionBefore ?: return
         if (draft == before.englishText) return
