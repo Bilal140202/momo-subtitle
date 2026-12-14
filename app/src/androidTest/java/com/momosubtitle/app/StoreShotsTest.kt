@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
@@ -231,6 +232,10 @@ class StoreShotsTest {
             "the shot has to be taken mid-playback, playhead was ${playheadText()}",
             playheadText() != "0:00"
         )
+        // Tapping a line scrolls the screen, which pushes the transport row out
+        // of the frame. Bring the preview back to the top so the play button and
+        // the playhead are in the shot with the caption.
+        compose.onNodeWithTag("preview-box").performScrollTo()
         Thread.sleep(1_200)
         compose.waitForIdle()
         Thread.sleep(1_000)
