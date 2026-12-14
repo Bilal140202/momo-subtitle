@@ -222,7 +222,12 @@ class ProcessingProgressTest {
     private fun capture(name: String) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         Thread.sleep(700)
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        // A screenshot is evidence, not an assertion: if the harness cannot take
+        // one it must not take the process down with it. Asking for uiAutomation
+        // twice in a run has thrown "UiAutomationService ... already registered".
+        val bitmap = runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        }.getOrNull()
         if (bitmap == null) {
             File(outDir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return

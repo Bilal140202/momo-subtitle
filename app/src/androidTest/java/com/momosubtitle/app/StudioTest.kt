@@ -125,10 +125,17 @@ class StudioTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = captionWaitMs()) {
-            runCatching {
-                compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
-            }.getOrDefault(false)
+        // If the rows never arrive, the frame at that moment is the evidence: it
+        // says whether the editor drew an empty list, an error, or nothing at all.
+        runCatching {
+            compose.waitUntil(timeoutMillis = captionWaitMs()) {
+                runCatching {
+                    compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
+                }.getOrDefault(false)
+            }
+        }.onFailure { failure ->
+            captureScreen(outDir, "studio-no-cue-rows.png")
+            throw failure
         }
 
         // The caption is drawn over the video by the export's own renderer.
@@ -206,7 +213,12 @@ class StudioTest {
         Thread.sleep(600)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         Thread.sleep(700)
-        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        // A screenshot is evidence, not an assertion: if the harness cannot take
+        // one it must not take the process down with it. Asking for uiAutomation
+        // twice in a run has thrown "UiAutomationService ... already registered".
+        val bitmap = runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return

@@ -343,7 +343,7 @@ class ExportBackgroundTest {
 
     private fun capture(dir: File, name: String) {
         instrumentation.waitForIdleSync()
-        val bitmap: Bitmap? = instrumentation.uiAutomation.takeScreenshot()
+        val bitmap: Bitmap? = runCatching { instrumentation.uiAutomation.takeScreenshot() }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return
