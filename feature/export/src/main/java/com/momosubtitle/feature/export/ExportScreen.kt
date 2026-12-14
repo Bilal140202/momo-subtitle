@@ -2,6 +2,9 @@ package com.momosubtitle.feature.export
 
 import android.Manifest
 import java.io.File
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -30,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +48,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.momosubtitle.core.media.Thumbnailer
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.export.ExportCue
 import com.momosubtitle.core.common.export.ExportJob
@@ -305,17 +306,17 @@ private fun DoneExport(name: String, uri: Uri?, captions: Int, onAnother: () -> 
     // screen shows the file: its own first frame, how big it is, how many
     // captions went in. A line of text saying "saved" does not show anybody
     // what they got.
-    var poster by remember(uri) { mutableStateOf<File?>(null) }
+    var poster by remember(uri) { mutableStateOf<Bitmap?>(null) }
     var bytes by remember(uri) { mutableStateOf(0L) }
     LaunchedEffect(uri) {
         val media = uri ?: return@LaunchedEffect
-        bytes = withContext(Dispatchers.IO) {
-            runCatching {
+        withContext(Dispatchers.IO) {
+            bytes = runCatching {
                 context.contentResolver.openFileDescriptor(media, "r")?.use { it.statSize }
                     ?: File(media.path.orEmpty()).length()
             }.getOrDefault(0L)
+            poster = firstFrame(context, media)
         }
-        poster = Thumbnailer(context).poster("export-${name.hashCode()}", media.toString(), 0.0)
     }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -324,14 +325,9 @@ private fun DoneExport(name: String, uri: Uri?, captions: Int, onAnother: () -> 
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.size(width = 64.dp, height = 96.dp)
             ) {
-                val frame = poster
-                if (frame != null) {
+                poster?.let { frame ->
                     Image(
-                        bitmap = remember(frame) {
-                            android.graphics.BitmapFactory
-                                .decodeFile(frame.absolutePath)
-                                ?.asImageBitmap()
-                        } ?: ImageBitmap(1, 1),
+                        bitmap = remember(frame) { frame.asImageBitmap() },
                         contentDescription = "First frame of the exported file",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -402,4 +398,21 @@ private fun estimate(quality: Quality, durationMs: Long?): String {
     val bytes = (quality.videoKbps + quality.audioKbps).toLong() * 1000 / 8 * (durationMs / 1000)
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1) "about ${mb.toInt()} MB" else "under 1 MB"
+}
+
+/** The first frame of the file that was just written, for the done screen. */
+private fun firstFrame(context: Context, uri: Uri): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        if (uri.scheme == null || uri.scheme == "file") {
+            retriever.setDataSource(uri.path ?: uri.toString())
+        } else {
+            retriever.setDataSource(context, uri)
+        }
+        retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (e: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
 }
