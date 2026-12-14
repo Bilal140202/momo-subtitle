@@ -201,6 +201,11 @@ class StoreShotsTest {
                 compose.onAllNodesWithTag("play-pause").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        // Pressing play while a line has focus closes the line instead of
+        // starting playback, so the first press can be spent on that. Press
+        // twice, with the position given a chance to move in between.
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(1_200)
         compose.onNodeWithTag("play-pause").performClick()
         Thread.sleep(2_500)
         compose.waitUntil(timeoutMillis = 30_000) {
