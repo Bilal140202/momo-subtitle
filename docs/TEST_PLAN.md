@@ -117,3 +117,41 @@ So the flake is still open. The next attempt should be a Compose version whose
 prefetch scheduler does not reach for Choreographer directly, tested the same way -
 fixed build and probe branch dispatched together - rather than another guess at the
 test harness.
+
+## What the emulator's extraction number actually measures
+
+`AudioExtractionTest` on the hour clip (3650 s of audio) reports how long the
+stage took, how many times it waited on the decoder, and how long it spent
+waiting. On the api 30 emulator the last run read:
+
+```
+extraction: 1523690 ms, 0.417 s of work per s of audio
+decoder waits: 313143 for 1432409 ms (94% of the stage), 157193 output buffers
+```
+
+Three numbers for the same stage, in the order they were measured: 0.410 s per s
+of audio, then 0.443 after the resampler stopped writing bytes one at a time,
+then 0.417 after the decoder loop was rewritten to keep the input fed and drain
+the output. None of those changes moved the stage, and the wait accounting says
+why: 94% of the stage is spent blocked on the emulator's decoder, about 4.6 ms
+per wait. The same file converts in 3.7 s on a desktop.
+
+So this number is the emulator, and the honest statement is that, not a
+performance figure. The counters stay in the report so the next person does not
+spend a night chasing the loop.
+
+**Open, and the one measurement worth having:** the same test on real hardware,
+where the decoder is not software. The APK is already on a phone. Until that
+runs, "the emulator is the cost" is inference from the wait accounting and the
+desktop baseline, not a measurement on a device.
+
+## A system notification that is not ours
+
+On api 35 the export channel held a second entry for a moment after the finished
+notification appeared: id 2147483647, empty title, not flagged ongoing. It is the
+system's own transient entry while a foreground service is still alive after its
+notification was replaced, not something the app posts. `ExportNotificationTest`
+waits for the channel to come to rest, up to 15 s, and records how long that took
+and what was there before it settled. A fixed sleep would have passed or failed
+depending on the machine; recording the settle time means a pass cannot hide a
+bar that sat there.
