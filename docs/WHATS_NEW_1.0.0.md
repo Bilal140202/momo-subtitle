@@ -13,8 +13,9 @@ What is new for the person using it.
 - **Caption styles.** Clean, Social or Boxed, set once in settings or changed for
   one file in the editor.
 - **Caption language is a setting.** Captions stay in the spoken language, or are
-  translated into English or Hindi. Only languages with an on-device model are
-  offered.
+  translated into any language Momo has an on-device model for, from Hindi and
+  Bengali to Japanese, Korean and the European languages. Only languages with a
+  model on the phone are offered.
 - **Theme.** System, dark or light. Dark is what Momo was drawn for; light is
   there for a phone that never goes dark.
 - **Settings you can trust.** Clear temporary files and see how much they take,
