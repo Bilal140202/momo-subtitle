@@ -1,6 +1,7 @@
 package com.momosubtitle.app
 
 import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 
 /**
@@ -21,9 +22,8 @@ object Harness {
 
     /** Runs a shell command through the one connection, and never throws. */
     fun shell(command: String): String = runCatching {
-        automation.executeShellCommand(command).use { stream ->
-            stream.readBytes().toString(Charsets.UTF_8)
-        }
+        val fd = automation.executeShellCommand(command)
+        ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().readText()
     }.getOrDefault("")
 
     /** Takes a screenshot, or returns null; a capture must never fail a test. */
