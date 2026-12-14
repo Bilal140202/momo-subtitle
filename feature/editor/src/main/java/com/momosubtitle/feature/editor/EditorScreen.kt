@@ -201,6 +201,12 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val target = pinned ?: active
     // A split needs the playhead strictly inside the line and at least two
     // words to share between the halves.
+    // Merge is possible whenever the line has a line after it in playing order,
+    // which is the same test the action itself makes.
+    val canMerge = target?.let { line ->
+        val index = ordered.indexOfFirst { it.id == line.id }
+        index >= 0 && index < ordered.lastIndex
+    } == true
     val canSplit = target?.let { line ->
         positionMs > line.startMs + SPLIT_GAP_MS &&
             positionMs < line.endMs - SPLIT_GAP_MS &&
@@ -356,6 +362,32 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 ?.let { EditHistory.pushSplit(runId, segment, it.id) }
             db.segmentDao().renumber(runId)
             undoDepth = EditHistory.depth(runId)
+        }
+    }
+
+    /**
+     * Join this line with the one after it.
+     *
+     * The cleanup after a split, and the fix for a line that was cut in two when
+     * it should not have been: the merged line keeps this line's start and takes
+     * the next line's end, so nothing moves on the timeline, and the words join
+     * with a single space.
+     */
+    fun mergeWithNext() {
+        val segment = target ?: return
+        val index = ordered.indexOfFirst { it.id == segment.id }
+        val next = ordered.getOrNull(index + 1) ?: return
+        val mergedText = listOf(segment.englishText.trim(), next.englishText.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        EditHistory.pushMerge(runId, segment, next)
+        undoDepth = EditHistory.depth(runId)
+        pinned = segment.copy(endMs = next.endMs, englishText = mergedText)
+        scope.launch {
+            db.segmentDao().updateTimes(segment.id, segment.startMs, next.endMs)
+            db.segmentDao().updateEnglish(segment.id, mergedText)
+            db.segmentDao().deleteById(next.id)
+            db.segmentDao().renumber(runId)
         }
     }
 
@@ -665,6 +697,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         modifier = Modifier.testTag("split-line")
                     ) {
                         Text("Split here", style = MaterialTheme.typography.labelLarge)
+                    }
+                    TextButton(
+                        onClick = { mergeWithNext() },
+                        enabled = canMerge,
+                        modifier = Modifier.testTag("merge-next")
+                    ) {
+                        Text("Merge", style = MaterialTheme.typography.labelLarge)
                     }
                     }
                     OutlinedTextField(

@@ -50,6 +50,21 @@ object EditHistory {
 
     fun pushInsert(runId: String, segment: SegmentEntity) = push(runId, Op.Inserted(segment.id))
 
+    /**
+     * A merge takes the next line away and stretches this one over its time, so
+     * undo has to put the removed row back first, then the times, then the words.
+     */
+    fun pushMerge(runId: String, original: SegmentEntity, removed: SegmentEntity) = push(
+        runId,
+        Op.Batch(
+            listOf(
+                Op.Deleted(removed),
+                Op.Times(original.id, original.startMs, original.endMs),
+                Op.Text(original.id, original.englishText)
+            )
+        )
+    )
+
     /** The original line, plus the id of the row the split added. */
     fun pushSplit(runId: String, original: SegmentEntity, insertedId: Long) = push(
         runId,
