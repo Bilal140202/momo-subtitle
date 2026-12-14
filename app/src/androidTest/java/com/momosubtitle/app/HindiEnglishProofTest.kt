@@ -68,9 +68,13 @@ class HindiEnglishProofTest {
         report.appendLine("english in : $englishLine")
 
         File(context.filesDir, "burnin").mkdirs()
-        File(context.filesDir, "burnin/hindi-english-report.txt").writeText(report.toString())
-
-        ProofLegs.require(legs, report)
+        // Write the file after the legs are appended, or the LEG lines - the ones
+        // the workflow greps - never reach the report at all.
+        try {
+            ProofLegs.require(legs, report)
+        } finally {
+            File(context.filesDir, "burnin/hindi-english-report.txt").writeText(report.toString())
+        }
     }
 
     /**
