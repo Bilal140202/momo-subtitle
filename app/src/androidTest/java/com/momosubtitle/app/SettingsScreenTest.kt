@@ -37,6 +37,9 @@ class SettingsScreenTest {
         capture(outDir, "settings-dark.png")
         // The screen scrolls: the top frame shows the pickers, this one shows the
         // long text groups at the bottom, which is where a wall of grey would hide.
+        compose.onNodeWithText("Caption language", substring = true).performScrollTo()
+        Thread.sleep(600)
+        capture(outDir, "settings-dark-language.png")
         compose.onNodeWithText("Licences", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-licences.png")
@@ -57,6 +60,9 @@ class SettingsScreenTest {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         render(dark = false)
         capture(outDir, "settings-light.png")
+        compose.onNodeWithText("Caption language", substring = true).performScrollTo()
+        Thread.sleep(600)
+        capture(outDir, "settings-light-language.png")
         compose.onNodeWithText("Privacy", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-light-privacy.png")
