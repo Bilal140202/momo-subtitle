@@ -90,6 +90,7 @@ import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.Motion
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -295,15 +296,46 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         if (pos <= segment.startMs + gap || pos >= segment.endMs - gap) return
         val words = segment.englishText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.size < 2) return
-        val fraction = (pos - segment.startMs).toDouble() / (segment.endMs - segment.startMs)
-        val take = (words.size * fraction).roundToInt().coerceIn(1, words.size - 1)
+        val span = (segment.endMs - segment.startMs).toDouble()
+
+        // Where does each word boundary fall in time? The text is the only cue
+        // there is - no word-level timings come out of the transcriber - so each
+        // boundary is placed by how much of the line has been said by then,
+        // measured in characters. Longer words take longer to say, and this way
+        // the break lands between the two words nearest the playhead instead of
+        // wherever a proportional slice happens to fall.
+        val weights = words.map { it.length + 1 }
+        val totalWeight = weights.sum().toDouble()
+        var running = 0
+        val boundaryTimes = ArrayList<Long>(words.size - 1)
+        for (i in 0 until words.size - 1) {
+            running += weights[i]
+            boundaryTimes.add(segment.startMs + (span * (running / totalWeight)).toLong())
+        }
+        val usable = boundaryTimes.indices.filter {
+            boundaryTimes[it] > segment.startMs + gap && boundaryTimes[it] < segment.endMs - gap
+        }
+        // A break after a comma or a full stop is where a person would have
+        // written it, so a punctuation boundary near the playhead wins over a
+        // boundary that is merely closest.
+        val punctuated = usable.filter { i ->
+            val last = words[i].lastOrNull()
+            last != null && last in ".!?;:,—" && abs(boundaryTimes[i] - pos) <= PAUSE_WINDOW_MS
+        }
+        val chosen = (punctuated.ifEmpty { usable })
+            .minByOrNull { abs(boundaryTimes[it] - pos) }
+
+        // Fallback when the line has no boundary worth using: the proportional
+        // cut, at the playhead itself.
+        val take = chosen?.let { it + 1 }
+            ?: (words.size * ((pos - segment.startMs) / span)).roundToInt().coerceIn(1, words.size - 1)
         val head = words.take(take).joinToString(" ")
         val tail = words.drop(take).joinToString(" ")
-        val tailStart = pos
+        val tailStart = chosen?.let { boundaryTimes[it] } ?: pos
         val tailEnd = segment.endMs
         pinned = null
         scope.launch {
-            db.segmentDao().updateTimes(segment.id, segment.startMs, pos)
+            db.segmentDao().updateTimes(segment.id, segment.startMs, tailStart)
             db.segmentDao().updateEnglish(segment.id, head)
             db.segmentDao().insertAll(
                 listOf(
@@ -881,3 +913,6 @@ private fun StepperHalf(label: String, enabled: Boolean, tag: String, onClick: (
 
 /** How far from either edge of a line a split is still worth making. */
 private const val SPLIT_GAP_MS = 150L
+
+/** How near the playhead a punctuation break has to be to win. */
+private const val PAUSE_WINDOW_MS = 600L

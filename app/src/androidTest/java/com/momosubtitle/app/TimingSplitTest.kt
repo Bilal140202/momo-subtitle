@@ -157,6 +157,109 @@ class TimingSplitTest {
         assertEquals("the original end comes back", 3_000L, restored.endMs)
     }
 
+
+    /**
+     * The break follows the words, not the clock.
+     *
+     * Same line length, same playhead position as the other test, but this line
+     * has a comma a little before the playhead. A proportional cut would land
+     * mid-phrase; the comma is where a person would have written the break, so
+     * the first half has to end with it.
+     */
+    @Test
+    fun theBreakPrefersTheCommaNearThePlayhead() {
+        val clip = File(target.filesDir, "split-clip-2.mp4")
+        if (clip.length() < 10_000) {
+            instrumentation.context.assets.open("sample.mp4").use { s ->
+                clip.outputStream().use { s.copyTo(it) }
+            }
+        }
+        val db = Graph.database
+        val stamp = System.currentTimeMillis()
+        val projectId = "split-comma-project-$stamp"
+        val runId = "split-comma-run-$stamp"
+        val punctuated = "So the first thing, I want to ask about the winter launch"
+        runBlocking {
+            db.projectDao().insert(
+                ProjectEntity(
+                    id = projectId,
+                    name = "split-clip-2.mp4",
+                    mediaUri = Uri.fromFile(clip).toString(),
+                    mediaName = "split-clip-2.mp4",
+                    durationSec = 4.0,
+                    createdAt = stamp
+                )
+            )
+            db.runDao().insert(
+                TranscriptionRunEntity(
+                    id = runId,
+                    projectId = projectId,
+                    modelId = "base-q5_1",
+                    mode = "translate",
+                    language = "auto",
+                    chunkSeconds = 30,
+                    status = "DONE",
+                    stage = "Complete",
+                    totalChunks = 1,
+                    doneChunks = 1,
+                    detectedLanguage = "en",
+                    errorMessage = null,
+                    createdAt = stamp,
+                    updatedAt = stamp
+                )
+            )
+            db.segmentDao().insertAll(
+                listOf(
+                    SegmentEntity(
+                        runId = runId, seq = 0, startMs = 0, endMs = 3_000,
+                        englishText = punctuated, originalText = null, sourceChunk = 0
+                    )
+                )
+            )
+        }
+
+        hideNavigationBars(compose.activity)
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    EditorScreen(runId = runId, onBack = {})
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(1_000)
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(500)
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onNodeWithTag("split-line").assertIsEnabled()
+                true
+            }.getOrDefault(false)
+        }
+        compose.onNodeWithTag("split-line").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runBlocking { Graph.database.segmentDao().forRun(runId) }.size == 2
+        }
+
+        val after = runBlocking { Graph.database.segmentDao().forRun(runId) }
+        val first = after[0]
+        val second = after[1]
+        assertEquals("the two halves meet", first.endMs, second.startMs)
+        assertEquals("the words are shared out", punctuated, "${first.englishText} ${second.englishText}")
+        assertTrue(
+            "the break lands after the comma, not mid-phrase: '${first.englishText}'",
+            first.englishText.trimEnd().endsWith(",")
+        )
+        assertEquals("the second half starts with the words after the comma", "I", second.englishText.split(" ").first())
+    }
+
     private fun capture(name: String) {
         instrumentation.waitForIdleSync()
         Thread.sleep(600)
