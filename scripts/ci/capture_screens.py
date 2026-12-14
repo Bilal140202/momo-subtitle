@@ -155,7 +155,7 @@ def tap_label(label, by_description=False, attempts=4):
     return False
 
 
-def first_clickable_below(xml, top_fraction=0.25):
+def first_clickable_below(xml, top_fraction=0.25, bottom_fraction=0.85):
     """Centre of the first clickable node below the header.
 
     Used for the project list on Home, whose rows are cards rather than labels:
@@ -179,6 +179,8 @@ def first_clickable_below(xml, top_fraction=0.25):
             continue
         x1, y1, x2, y2 = (int(value) for value in match.groups())
         if height and y1 < height * top_fraction:
+            continue
+        if height and y1 > height * bottom_fraction:
             continue
         if x2 - x1 < 200 or y2 - y1 < 40:
             continue
@@ -288,9 +290,17 @@ def capture_store_flow():
         dump_screen("05-home")
         step("home", True)
 
-        point = first_clickable_below(ui_xml())
+        # The row is found by the project's own name: first_clickable_below picked
+        # the Home pill in the bottom bar on the last run, which is why the walk
+        # tapped the nav bar and stopped.
+        home = ui_xml()
+        point = centre_of_text_containing(home, "japanese-speech")
         if point is None:
-            step("open project", False, "no project row on Home after the run")
+            point = first_clickable_below(home, top_fraction=0.25, bottom_fraction=0.80)
+            step("open project", point is not None, "fell back to the first row")
+        else:
+            step("open project", True, "by the project name")
+        if point is None:
             return
         adb("shell", "input", "tap", str(point[0]), str(point[1]))
         time.sleep(7)

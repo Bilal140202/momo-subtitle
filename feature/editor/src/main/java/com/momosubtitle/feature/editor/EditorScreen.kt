@@ -91,8 +91,10 @@ import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.Motion
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Subtitle Studio: the video plays with the caption drawn exactly the way the
@@ -166,9 +168,15 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     var isPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
-            val current = exoPlayer.currentPosition
+            // ExoPlayer may only be read on the thread that owns it. This loop ran on
+            // whatever dispatcher the composition was driven from, and on the API 30
+            // leg that was arch_disk_io_2: "Player is accessed on the wrong thread"
+            // killed the studio's smoothness test. The reads are pinned to main.
+            val (current, playing) = withContext(Dispatchers.Main) {
+                exoPlayer.currentPosition to exoPlayer.isPlaying
+            }
             if (current != positionMs) positionMs = current
-            if (isPlaying != exoPlayer.isPlaying) isPlaying = exoPlayer.isPlaying
+            if (isPlaying != playing) isPlaying = playing
             delay(100)
         }
     }
