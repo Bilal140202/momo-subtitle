@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -280,9 +282,14 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 )
             }
             if (narrowHeader) {
+                // 40dp buttons, not the default 48: at 320dp the three of them plus
+                // the back arrow still left the title 82dp and it ellipsised to
+                // "Subti...". These are the only three controls in the header, so
+                // the smaller target is the least bad way to keep the screen's name.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
                 IconButton(
                     onClick = { showStyle = true },
-                    modifier = Modifier.testTag("style-open")
+                    modifier = Modifier.size(40.dp).testTag("style-open")
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_style),
@@ -293,7 +300,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 IconButton(
                     onClick = { showExport = true },
                     enabled = ordered.isNotEmpty(),
-                    modifier = Modifier.testTag("export-open")
+                    modifier = Modifier.size(40.dp).testTag("export-open")
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_export),
@@ -301,12 +308,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                IconButton(onClick = { undo() }, enabled = undoDepth > 0) {
+                IconButton(
+                    onClick = { undo() },
+                    enabled = undoDepth > 0,
+                    modifier = Modifier.size(40.dp)
+                ) {
                     Icon(
                         painterResource(R.drawable.ic_undo),
                         contentDescription = "Undo",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
+                }
                 }
             } else {
                 TextButton(

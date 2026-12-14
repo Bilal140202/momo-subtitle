@@ -83,6 +83,20 @@ def centre_of(xml, label, by_description=False):
     return None
 
 
+def open_drawer():
+    """Go home and open the app drawer, where the icon is drawn at 48dp."""
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(3)
+    size = adb("shell", "wm", "size").stdout.strip().split(":")[-1].strip()
+    width, height = (int(value) for value in size.split("x"))
+    adb(
+        "shell", "input", "swipe",
+        str(width // 2), str(int(height * 0.8)),
+        str(width // 2), str(int(height * 0.2)), "400",
+    )
+    time.sleep(3)
+
+
 def capture_launcher():
     """The launcher icon as the device draws it, at the size a person sees.
 
@@ -90,20 +104,44 @@ def capture_launcher():
     best effort: a launcher that will not open its drawer just leaves the shot out.
     """
     try:
-        adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        time.sleep(3)
-        size = adb("shell", "wm", "size").stdout.strip().split(":")[-1].strip()
-        width, height = (int(value) for value in size.split("x"))
-        adb(
-            "shell", "input", "swipe",
-            str(width // 2), str(int(height * 0.8)),
-            str(width // 2), str(int(height * 0.2)), "400",
-        )
-        time.sleep(3)
+        open_drawer()
         screencap("00-launcher.png")
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
     except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
         print(f"launcher capture skipped: {exc}")
+
+
+def capture_themed_launcher():
+    """The themed-icon rendering, where this image can produce one.
+
+    Android 13+ recolors the monochrome layer from the wallpaper. That is a
+    launcher feature, not an app one, so a leg that cannot do it leaves the frame
+    out and says why in a file next to the others instead of failing quietly.
+    """
+    note = os.path.join(OUT, "00-launcher-themed.SKIPPED.txt")
+    try:
+        sdk = int(adb("shell", "getprop", "ro.build.version.sdk").stdout.strip() or 0)
+        if sdk < 33:
+            raise RuntimeError(f"API {sdk} predates themed icons, which need 33")
+        package = None
+        for line in adb("shell", "cmd", "overlay", "list").stdout.splitlines():
+            lowered = line.lower()
+            if "themed" in lowered and "icon" in lowered and "---" not in lowered:
+                package = line.split(":")[0].strip().strip("[]").split()[-1]
+                break
+        if package is None:
+            raise RuntimeError("this image has no themed-icon overlay to enable")
+        adb("shell", "cmd", "overlay", "enable-exclusive", package)
+        time.sleep(5)
+        open_drawer()
+        screencap("00-launcher-themed.png")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        adb("shell", "cmd", "overlay", "disable-exclusive", package)
+        print(f"themed icon captured with {package}")
+    except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
+        with open(note, "w", encoding="utf-8") as handle:
+            handle.write(f"themed icon capture skipped: {exc}\n")
+        print(f"themed icon capture skipped: {exc}")
 
 
 def main():
@@ -152,6 +190,7 @@ def main():
                 time.sleep(1)
 
     capture_launcher()
+    capture_themed_launcher()
 
 
 if __name__ == "__main__":
