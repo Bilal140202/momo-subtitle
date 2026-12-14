@@ -35,6 +35,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val hiddenSize: Long,
         val startToken: Long,
         val eosToken: Int,
+        val padToken: Int,
         val pastInputs: List<String>,
         val pastOutputs: List<String>,
         val firstOutputs: List<String>
@@ -82,8 +83,9 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             decoderWithPast = decoderWithPast,
             tokenizer = tokenizer,
             hiddenSize = hiddenSize,
-            startToken = 60715L,
-            eosToken = 0,
+            startToken = direction.padToken.toLong(),
+            eosToken = direction.eosToken,
+            padToken = direction.padToken,
             pastInputs = pastInputs,
             pastOutputs = pastOutputs,
             firstOutputs = firstOutputs
@@ -143,7 +145,11 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                     var next = -1
                     session.run(inputs).use { result ->
                         val logits = result.get("logits").get() as OnnxTensor
-                        next = argmaxLastRow(readFloats(logits), logits.info.shape.last().toInt())
+                        next = argmaxLastRow(
+                            readFloats(logits),
+                            logits.info.shape.last().toInt(),
+                            d.padToken
+                        )
                         val names = if (first) d.firstOutputs else d.pastOutputs
                         for (name in names) {
                             val tensor = result.get(name).get() as OnnxTensor
@@ -151,7 +157,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                         }
                     }
                     perStep.forEach { it.close() }
-                    if (next == d.eosToken || next == PAD_TOKEN) break
+                    if (next == d.eosToken || next == d.padToken) break
                     out.add(next)
                     lastToken = next.toLong()
                     decoderSeq += 1
@@ -161,10 +167,10 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                 mask.close()
                 hiddenTensor.close()
             }
-            d.tokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+            d.tokenizer.decode(out, special = setOf(d.eosToken, d.padToken))
         }
 
-    private fun argmaxLastRow(logits: FloatArray, vocab: Int): Int {
+    private fun argmaxLastRow(logits: FloatArray, vocab: Int, padToken: Int): Int {
         val offset = logits.size - vocab
         var best = 0
         var bestScore = Float.NEGATIVE_INFINITY
@@ -172,7 +178,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             // The pad token is what Marian starts from and must never be emitted:
             // without this the model picks it on the first step and the caption
             // comes back empty.
-            if (i == PAD_TOKEN) continue
+            if (i == padToken) continue
             val v = logits[offset + i]
             if (v > bestScore) {
                 bestScore = v
@@ -206,7 +212,6 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
 
     private companion object {
         const val MAX_TOKENS = 96
-        const val PAD_TOKEN = 60715
         const val HEADS = 8L
         const val HEAD_DIM = 64L
     }

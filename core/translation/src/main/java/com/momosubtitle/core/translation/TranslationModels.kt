@@ -16,7 +16,16 @@ data class TranslationDirection(
     val encoder: ModelFile,
     val decoder: ModelFile,
     val decoderWithPast: ModelFile,
-    val vocab: ModelFile
+    val vocab: ModelFile,
+    /**
+     * The id Marian uses for padding and to start decoding, which is this
+     * model's vocab size minus one. It differs per pair — 60715 for ja-en and
+     * 61949 for en-hi — so it belongs to the direction, not to the translator.
+     * Hardcoding one pair's number is how the Hindi hop could silently drop a
+     * real token.
+     */
+    val padToken: Int,
+    val eosToken: Int = 0
 ) {
     val files: List<ModelFile> get() = listOf(encoder, decoder, decoderWithPast, vocab)
     val bytes: Long get() = files.sumOf { it.bytes }
@@ -45,7 +54,8 @@ object TranslationModels {
         encoder = file("ja-en", "encoder.onnx", 50_705_822, "345262b16bcdda1468b0f3380c112b7ce79f731176b4b1d21f6edd5b2ae0d25c"),
         decoder = file("ja-en", "decoder.onnx", 57_631_042, "ec639efdbb8dd9a5c458ab3aeeaee34402b21200eb9c24a95a32a16f0bb22d66"),
         decoderWithPast = file("ja-en", "decoder_with_past.onnx", 54_359_578, "f03825137d2888d654777c9011ff043fe8cd213539c62d054054ae8c7fcee70c"),
-        vocab = file("ja-en", "vocab.tsv", 1_779_027, "9fc128f7d540ebcd5d254cde3ba119f745c9e7af22c0e899e34afd0d07bb183e")
+        vocab = file("ja-en", "vocab.tsv", 1_779_027, "9fc128f7d540ebcd5d254cde3ba119f745c9e7af22c0e899e34afd0d07bb183e"),
+        padToken = 60_715
     )
 
     val EN_HI = TranslationDirection(
@@ -55,7 +65,8 @@ object TranslationModels {
         encoder = file("en-hi", "encoder.onnx", 51_337_630, "3045cd6eaf06db96cff853204d6f0ffeb0c5af238a4f5a87a19fcaa94f7493c4"),
         decoder = file("en-hi", "decoder.onnx", 58_267_786, "f563f658721046b17aa3f3ec33d12efdb1497c962876ff7d7a5ca513f6b49f4e"),
         decoderWithPast = file("en-hi", "decoder_with_past.onnx", 54_996_322, "9320a9511a4947be25b4a186ce13299fa39241b809e3b857f6c1d5b31135c53c"),
-        vocab = file("en-hi", "vocab.tsv", 2_103_654, "96a18284740ce8476905d1a0b077cbe6605b55faad1a574747ef8f54c5524644")
+        vocab = file("en-hi", "vocab.tsv", 2_103_654, "96a18284740ce8476905d1a0b077cbe6605b55faad1a574747ef8f54c5524644"),
+        padToken = 61_949
     )
 
     val directions: List<TranslationDirection> = listOf(JA_EN, EN_HI)
