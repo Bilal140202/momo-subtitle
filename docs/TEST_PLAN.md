@@ -72,3 +72,28 @@ The pattern, for anything where the test is the only evidence:
 The reason this is worth the extra run: a test that has never failed is a test
 whose failure path is a guess. "Did we call cancel" and "did the shade end up
 right" are different questions, and only the second one is the product.
+
+### When the probe does not reproduce the original failure
+
+The Compose prefetcher flake is the case where this pattern proved less than it
+looks like it proves, and it is worth keeping as the limit of the technique.
+
+The fix was to give the test thread a Looper, because the crash message is
+Choreographer's "The current thread must have a looper". The probe branch removes
+that and the test does report `looper=null`, so the precondition is demonstrably
+gone on the fixed build.
+
+But the probe did not crash. With no Looper the lazy list still grew and the
+frames still advanced - the exception needs composition to happen on that thread,
+and in this test it does not. So `PrefetchFrameTest` guards "the test thread has a
+looper". It does not guard "this crash cannot happen", and it must not be
+described as if it does.
+
+Two lessons:
+
+- Say which of the two a test proves. A probe that fails for a different reason
+  than the original defect has proved the precondition, not the causation.
+- When a probe cannot reproduce the failure, the remaining evidence is
+  repetition: run the suite that used to flake more than once, on a quiet runner,
+  and treat repeated green as corroboration rather than proof. If it ever reds,
+  the diagnosis was wrong and the search starts again.
