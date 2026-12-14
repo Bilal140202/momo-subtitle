@@ -199,6 +199,14 @@ jobs:
             rm -f 'artifacts/burnin/style-*.png'
             ls -l artifacts/burnin
             if [ "${{ matrix.translation }}" = "true" ]; then grep -qE "OK \(1 test\)" translation-instrument.log || (echo "::error::the translation test did not pass"; adb logcat -d | tail -200; exit 1); fi
+            # A process that dies takes its reason with it unless the device is
+            # asked. Crash buffer, full log, and the memory state at the moment the
+            # run ended, so a crash can be named instead of described.
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d > logcat.txt || true
+            adb shell dumpsys meminfo com.momosubtitle.app > meminfo.txt || true
+            adb shell cat /proc/meminfo > meminfo-system.txt || true
+            adb shell dumpsys activity processes | grep -iE "momosubtitle|am_kill|oom" > processes.txt || true
             # The gates come last on purpose: when they ran straight after each
             # suite, a failing test exited the script before the burnin files were
             # pulled off the emulator, so the evidence that says WHY died with the
@@ -215,6 +223,11 @@ jobs:
             artifacts/
             instrument.log
             translation-instrument.log
+            crash.txt
+            logcat.txt
+            meminfo.txt
+            meminfo-system.txt
+            processes.txt
           if-no-files-found: warn
 
       - name: Upload screenshots
