@@ -136,16 +136,6 @@ fun HomeScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        // The store's first screenshot leans on this line: the
-                        // promise has to be on the screen a stranger meets, not
-                        // tucked into a settings card.
-                        Text(
-                            "No account, no upload. Everything runs on this phone.",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = Slate500,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -171,6 +161,19 @@ fun HomeScreen(
                     }
                 }
             }
+            // The store's first screenshot leans on this line: the promise has
+            // to be on the screen a stranger meets, not tucked into a settings
+            // card. It gets its own full-width line rather than sharing the row
+            // with the project pill, which squeezed it onto two lines on a wide
+            // phone and to nothing on a narrow one.
+            Text(
+                "No account, no upload. Everything runs on this phone.",
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                color = Slate500,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = Spacing.lg)
+            )
         }
 
         // The three figures, compact, under the header rather than as a slab.
