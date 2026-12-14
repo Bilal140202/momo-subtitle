@@ -102,7 +102,11 @@ class ExportScreenTest {
             }
         }
 
+        // The bars slide away over a few frames, and the first layout after that
+        // can still be the pre-inset one: shooting straight after waitForIdle
+        // produced a blank frame once. Settle first, then shoot.
         compose.waitForIdle()
+        Thread.sleep(1_200)
         capture(outDir, "export-before.png")
 
         compose.onNodeWithText("Export video with captions").performClick()

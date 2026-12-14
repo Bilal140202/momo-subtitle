@@ -1,0 +1,157 @@
+package com.momosubtitle.app
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.database.ProjectEntity
+import com.momosubtitle.core.database.TranscriptionRunEntity
+import com.momosubtitle.core.media.Thumbnailer
+import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.home.HomeScreen
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * The store frame of home, shot from a library that looks like somebody's.
+ *
+ * The listing is judged on one picture, and a fresh install with two test files
+ * in it sells nothing. The footage here is ours: an In This Town short and two
+ * Hidden Reason shorts, trimmed to thirty seconds each so the test APK stays
+ * small, under their real titles and their real lengths. Nothing here is stock
+ * and nothing has an unclear licence.
+ *
+ * Run this class on its own: it expects the database it seeds, and other tests
+ * leave their own fixtures behind.
+ */
+@RunWith(AndroidJUnit4::class)
+class StoreShotsTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val target = instrumentation.targetContext
+    private val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+
+    private data class Demo(
+        val id: String,
+        val asset: String,
+        val title: String,
+        val seconds: Double
+    )
+
+    private val demos = listOf(
+        Demo("store-itt", "demo-in-this-town.mp4", "In This Town.mp4", 30.0),
+        Demo("store-scam", "demo-scam-call.mp4", "Scam Call.mp4", 30.0),
+        Demo("store-word", "demo-word-play.mp4", "Word Play.mp4", 30.0)
+    )
+
+    private fun clipOnDisk(demo: Demo): File {
+        val clip = File(target.filesDir, demo.title)
+        if (clip.length() < 10_000) {
+            instrumentation.context.assets.open(demo.asset).use { source ->
+                clip.outputStream().use { sink -> source.copyTo(sink) }
+            }
+        }
+        return clip
+    }
+
+    private fun seed(demo: Demo, clip: File) = runBlocking {
+        val stamp = System.currentTimeMillis()
+        Thumbnailer.posterFile(target, demo.id).delete()
+        Graph.database.projectDao().insert(
+            ProjectEntity(
+                id = demo.id,
+                name = demo.title,
+                mediaUri = Uri.fromFile(clip).toString(),
+                mediaName = demo.title,
+                durationSec = demo.seconds,
+                createdAt = stamp
+            )
+        )
+        Graph.database.runDao().insert(
+            TranscriptionRunEntity(
+                id = "${demo.id}-run",
+                projectId = demo.id,
+                modelId = "base-q5_1",
+                mode = "translate",
+                language = "auto",
+                chunkSeconds = 30,
+                status = "DONE",
+                stage = "Complete",
+                totalChunks = 1,
+                doneChunks = 1,
+                detectedLanguage = "en",
+                errorMessage = null,
+                createdAt = stamp,
+                updatedAt = stamp
+            )
+        )
+    }
+
+    @Test
+    fun theHomeScreenIsCapturedWithARealLibrary() {
+        demos.forEach { seed(it, clipOnDisk(it)) }
+
+        hideNavigationBars(compose.activity)
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize().systemBarsPadding()
+                ) {
+                    HomeScreen(onStartProject = {}, onOpenRun = {})
+                }
+            }
+        }
+
+        // Every tile has to be a real poster, not the fallback glyph: a frame
+        // with a grey play triangle in it is a frame that says "broken".
+        compose.waitUntil(timeoutMillis = 60_000) {
+            compose.onAllNodesWithContentDescription("Poster frame from the video")
+                .fetchSemanticsNodes().size >= demos.size
+        }
+        demos.forEach { demo ->
+            val poster = Thumbnailer.posterFile(target, demo.id)
+            compose.waitUntil(timeoutMillis = 30_000) { poster.length() > 5_000 }
+            assertTrue("poster missing for ${demo.title}", poster.length() > 5_000)
+        }
+
+        // The bars slide away over a few frames and the first layout after that
+        // can still be the old one. Settle, then shoot.
+        compose.waitForIdle()
+        Thread.sleep(1_200)
+        capture("store-home.png")
+    }
+
+    /**
+     * The whole phone screen, not the composition: this is what a person sees,
+     * and it is the only capture that can prove a video frame is really there.
+     */
+    private fun capture(name: String) {
+        instrumentation.waitForIdleSync()
+        Thread.sleep(800)
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(outDir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(outDir, name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}
