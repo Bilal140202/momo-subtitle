@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -216,6 +217,45 @@ fun ImportScreen(
         }
     }
 
+    // A person who already has subtitles should not have to transcribe them
+    // again. The file brings its timings with it, so the run is written as
+    // finished and the Studio opens on their own cues.
+    var importingSubtitles by remember { mutableStateOf(false) }
+    val subtitlePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val media = mediaUri ?: return@rememberLauncherForActivityResult
+        importingSubtitles = true
+        error = null
+        scope.launch {
+            val cues = SubtitleImport.readCues(context, uri).getOrElse { failure ->
+                importingSubtitles = false
+                // Say what is wrong with the file rather than importing nothing
+                // and leaving the screen looking as if the tap missed.
+                error = failure.message ?: "Could not read that subtitle file"
+                return@launch
+            }
+            runCatching {
+                SubtitleImport.import(
+                    projectName = mediaName ?: "Subtitles",
+                    mediaUri = media.toString(),
+                    mediaName = mediaName ?: "media",
+                    cues = cues
+                )
+            }.fold(
+                onSuccess = { result ->
+                    importingSubtitles = false
+                    onStarted(result.runId)
+                },
+                onFailure = { failure ->
+                    importingSubtitles = false
+                    error = failure.message ?: "Could not import those subtitles"
+                }
+            )
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             SafUtils.takePersistableRead(context, uri)
@@ -345,6 +385,31 @@ fun ImportScreen(
                     }
                     TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/*")) }) {
                         Text("Change", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+
+        if (mediaUri != null) {
+            OptionGroup("Already have subtitles?") {
+                Column {
+                    Text(
+                        "Bring a .srt file for this video and skip transcription. " +
+                            "Its timings come with it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Spacing.sm))
+                    OutlinedButton(
+                        onClick = { subtitlePicker.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) },
+                        enabled = !importingSubtitles && !starting,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("import-subtitles")
+                    ) {
+                        Text(
+                            if (importingSubtitles) "Reading the file…" else "Use my own subtitles",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
