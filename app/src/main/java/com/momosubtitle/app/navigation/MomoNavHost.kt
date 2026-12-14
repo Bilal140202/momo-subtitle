@@ -30,8 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import android.app.Activity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -70,6 +72,9 @@ enum class TopLevelDestination(val route: String, val label: String, val icon: I
 @Composable
 fun MomoRoot(initialMediaUri: String? = null) {
     val navController = rememberNavController()
+    // The host activity, to tell a navigation apart from one issued while the
+    // screen is already going away (see the import route below).
+    val activity = LocalContext.current as? Activity
 
     // Opened from the share sheet or "Open with": start on Import with that file.
     // Navigating before the graph exists throws, so this is the start destination
@@ -119,7 +124,18 @@ fun MomoRoot(initialMediaUri: String? = null) {
                 ImportScreen(
                     incomingUri = initialMediaUri,
                     onStarted = { runId ->
-                        navController.navigate(Routes.processing(runId)) { popUpTo(Routes.HOME) }
+                        // A run that starts while the activity is finishing pushed an
+                        // entry that never reached CREATED, and Navigation threw moving
+                        // it to DESTROYED, which took the process with it. The run is
+                        // already in the database and Home lists it, so skipping the
+                        // push loses nothing. The import entry is the one popped, so a
+                        // share launch (which starts on Import, with no Home beneath)
+                        // ends up with the same stack as a normal import.
+                        if (activity?.isFinishing != true) {
+                            navController.navigate(Routes.processing(runId)) {
+                                popUpTo(Routes.IMPORT) { inclusive = true }
+                            }
+                        }
                     },
                     onBack = { navController.popBackStack() }
                 )
