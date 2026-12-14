@@ -214,6 +214,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     } == true
     var draft by remember { mutableStateOf("") }
     var sessionBefore by remember { mutableStateOf<SegmentEntity?>(null) }
+    // The line the field is actually editing. The playhead moves under the field,
+    // so [target] can become another line mid-sentence; without this the words
+    // someone types land on whichever line the playhead drifted onto.
+    var editingId by remember { mutableStateOf<Long?>(null) }
     var undoDepth by remember { mutableStateOf(EditHistory.depth(runId)) }
 
     // The field follows the line, and a line's words can change without its id
@@ -726,8 +730,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         value = draft,
                         onValueChange = {
                             draft = it
-                            target?.let { segment ->
-                                scope.launch { db.segmentDao().updateEnglish(segment.id, it) }
+                            (editingId ?: target?.id)?.let { id ->
+                                scope.launch { db.segmentDao().updateEnglish(id, it) }
                             }
                         },
                         enabled = target != null,
@@ -739,14 +743,19 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             .onFocusChanged { focus ->
                                 fieldFocused = focus.isFocused
                                 if (focus.isFocused) {
-                                    if (pinned == null) {
-                                        pinned = target
-                                        sessionBefore = target
-                                    }
-                                } else if (pinned != null) {
+                                    // Snapshot the line the session is editing, always.
+                                    // This used to happen only when no line was pinned
+                                    // for nudging, so after a tap pinned a line the
+                                    // words were saved with no undo step behind them:
+                                    // the caption changed and undo had nothing to undo.
+                                    if (sessionBefore == null) sessionBefore = target
+                                    editingId = target?.id
+                                    if (pinned == null) pinned = target
+                                } else {
                                     commitSession()
                                     pinned = null
                                     sessionBefore = null
+                                    editingId = null
                                 }
                             },
                         colors = OutlinedTextFieldDefaults.colors(
