@@ -1,5 +1,6 @@
 package com.momosubtitle.app
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ class ProjectLibraryTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
+    private val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
 
     private fun clipOnDisk(): File {
         val clip = File(target.filesDir, "Library Phone.mp4")
@@ -104,6 +106,38 @@ class ProjectLibraryTest {
         compose.waitUntil(timeoutMillis = 60_000) {
             compose.onAllNodesWithContentDescription("Poster frame from the video")
                 .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * The two frames a person deciding whether to trust the button sees: the
+     * menu, and the sentence that says what happens to their video.
+     */
+    @Test
+    fun theMenuAndTheConfirmationReadClearly() {
+        runBlocking { Graph.database.clearAllTables() }
+        seed("library-frame", "Narrow Phone.mp4", clipOnDisk())
+        showHome()
+
+        compose.onNodeWithTag("project-menu").performClick()
+        Thread.sleep(800)
+        capture("library-menu.png")
+        compose.onNodeWithTag("delete-project").performClick()
+        Thread.sleep(800)
+        capture("library-delete-confirm.png")
+    }
+
+    /** The whole phone screen, at the size a person sees. */
+    private fun capture(name: String) {
+        instrumentation.waitForIdleSync()
+        Thread.sleep(600)
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(outDir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(outDir, name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
