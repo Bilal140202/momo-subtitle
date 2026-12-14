@@ -242,13 +242,13 @@ jobs:
             adb shell dumpsys meminfo com.momosubtitle.app > meminfo.txt || true
             adb shell cat /proc/meminfo > meminfo-system.txt || true
             adb shell dumpsys activity processes | grep -iE "momosubtitle|am_kill|oom" > processes.txt || true
-            if [ "${{ matrix.translation }}" = "true" ]; then grep -qE "OK \(1 test\)" translation-instrument.log || (echo "::error::the translation test did not pass"; adb logcat -d | tail -200; exit 1); fi
+            if [ "${{ matrix.translation }}" = "true" ]; then grep -qE "OK \(1 test\)" translation-instrument.log || (echo "::error::the translation test did not pass"; tail -120 translation-instrument.log; adb logcat -d | tail -200; exit 1); fi
             # The gates come last on purpose: when they ran straight after each
             # suite, a failing test exited the script before the burnin files were
             # pulled off the emulator, so the evidence that says WHY died with the
             # device. The job still fails; it just fails after collecting.
-            if [ "${{ matrix.api-level }}" = "35" ]; then grep -qE "OK \(1 test\)" store-run.log || (echo "::error::StoreSetupTest did not pass, so the store walk has no model"; adb logcat -d | tail -200; exit 1); fi
-            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
+            if [ "${{ matrix.api-level }}" = "35" ]; then grep -qE "OK \(1 test\)" store-run.log || (echo "::error::StoreSetupTest did not pass, so the store walk has no model"; tail -120 store-run.log; adb logcat -d | tail -200; exit 1); fi
+            grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; tail -150 instrument.log; adb logcat -d | tail -200; exit 1)
 
       - name: Upload what the emulator produced
         if: always()
