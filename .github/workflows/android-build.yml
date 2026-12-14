@@ -132,6 +132,11 @@ jobs:
             target: default
             engine: opus-mt
             translation: "true"
+            # 3 GB on purpose. This leg exists to prove the offline OPUS path on a
+            # phone without Play services that cannot hold m2m100, and the app picks
+            # m2m100 above 4 GB of RAM: at 4096 this leg silently ran the other
+            # engine and failed its own assertion (expected opus-mt, was m2m100).
+            ram: "3072"
           - api-level: 35
             target: google_apis_playstore
             engine: mlkit
@@ -216,15 +221,16 @@ jobs:
             # and the artifact upload then refuses the whole upload over the asterisk.
             rm -f 'artifacts/burnin/style-*.png'
             ls -l artifacts/burnin
-            if [ "${{ matrix.translation }}" = "true" ]; then grep -qE "OK \(1 test\)" translation-instrument.log || (echo "::error::the translation test did not pass"; adb logcat -d | tail -200; exit 1); fi
-            # A process that dies takes its reason with it unless the device is
-            # asked. Crash buffer, full log, and the memory state at the moment the
-            # run ended, so a crash can be named instead of described.
+            # The reason a run died has to be on disk before anything is allowed to
+            # fail the step. On run 49265090089 a failing gate exited the script
+            # first, so the crash buffer and the logcat that explain the crash were
+            # never written and the artifact had no logcat at all.
             adb logcat -d -b crash > crash.txt || true
             adb logcat -d > logcat.txt || true
             adb shell dumpsys meminfo com.momosubtitle.app > meminfo.txt || true
             adb shell cat /proc/meminfo > meminfo-system.txt || true
             adb shell dumpsys activity processes | grep -iE "momosubtitle|am_kill|oom" > processes.txt || true
+            if [ "${{ matrix.translation }}" = "true" ]; then grep -qE "OK \(1 test\)" translation-instrument.log || (echo "::error::the translation test did not pass"; adb logcat -d | tail -200; exit 1); fi
             # The gates come last on purpose: when they ran straight after each
             # suite, a failing test exited the script before the burnin files were
             # pulled off the emulator, so the evidence that says WHY died with the
