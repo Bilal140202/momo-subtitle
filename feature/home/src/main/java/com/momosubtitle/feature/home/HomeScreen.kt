@@ -127,8 +127,11 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        // The store's first screenshot leans on this line: the
+                        // promise has to be on the screen a stranger meets, not
+                        // tucked into a settings card.
                         Text(
-                            "Subtitles on this phone",
+                            "No account, no upload. Everything runs on this phone.",
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                             color = Slate500
                         )
