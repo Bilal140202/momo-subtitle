@@ -153,15 +153,21 @@ class HourLongRunTest {
         val status = RunStatus.safe(run?.status)
         val durationSec = run?.let { runBlocking { Graph.database.projectDao().get(it.projectId) } }?.durationSec ?: 0.0
         val ratio = if (durationSec > 0) transcribeMs / 1000.0 / durationSec else 0.0
-        val emptyCues = segments.count { it.englishText.isBlank() }
-        val longCues = segments.count { it.englishText.length > 84 }
+        // A transcription run puts the words in originalText and leaves the
+        // caption column empty; a translate run fills both. Read whichever one
+        // this run actually wrote rather than assuming, which is what made the
+        // first hour-long report look like 570 blank captions.
+        fun words(s: com.momosubtitle.core.database.SegmentEntity) =
+            s.englishText.ifBlank { s.originalText.orEmpty() }
+        val emptyCues = segments.count { words(it).isBlank() }
+        val longCues = segments.count { words(it).length > 84 }
         report.appendLine("status: $status at '${run?.stage}' after ${transcribeMs / 1000} s")
         report.appendLine("source duration: ${"%.1f".format(durationSec)} s, chunks ${run?.doneChunks}/${run?.totalChunks}, $progressSamples progress steps")
         report.appendLine("speed: ${"%.2f".format(ratio)} s of work per s of video")
         report.appendLine("stage timeline: " + stages.joinToString(" | ") { "${it.first}@${it.second}s" })
         report.appendLine("captions: ${segments.size}, blank $emptyCues, longer than 84 chars $longCues")
-        segments.take(3).forEach { report.appendLine("  first: ${it.startMs}-${it.endMs} ${it.englishText}") }
-        segments.takeLast(3).forEach { report.appendLine("  last : ${it.startMs}-${it.endMs} ${it.englishText}") }
+        segments.take(3).forEach { report.appendLine("  first: ${it.startMs}-${it.endMs} ${words(it)}") }
+        segments.takeLast(3).forEach { report.appendLine("  last : ${it.startMs}-${it.endMs} ${words(it)}") }
         if (status == RunStatus.DONE && segments.isNotEmpty() && emptyCues == 0) {
             transcribeLeg.passed("${segments.size} captions in ${transcribeMs / 1000} s (${"%.2f".format(ratio)}x)")
         } else {
@@ -172,7 +178,7 @@ class HourLongRunTest {
 
         // ---- edit, in the screen a person edits in
         val editStart = clock()
-        val cues = segments.map { Cue(it.startMs, it.endMs, listOf(it.englishText)) }
+        val cues = segments.map { Cue(it.startMs, it.endMs, listOf(words(it))) }
         compose.setContent {
             MomoSubtitleTheme { Surface(color = MaterialTheme.colorScheme.background) {
                 EditorScreen(runId = runId, onBack = {})
