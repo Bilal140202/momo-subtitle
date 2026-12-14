@@ -242,6 +242,32 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         }
     }
 
+    /**
+     * Slide a line's times without touching its words.
+     *
+     * This is the edit people reach for most: the words are right, the line is
+     * a beat late. Both edges move together, so the line keeps its length; the
+     * shift stops at the start of the file and at the end of it rather than
+     * pushing a line off the timeline. The step is a tenth of a second because
+     * that is about the smallest difference a person can hear.
+     */
+    fun nudge(segment: SegmentEntity, deltaMs: Long) {
+        val length = segment.endMs - segment.startMs
+        val latestStart = if (total > 0) (total - length).coerceAtLeast(0L) else Long.MAX_VALUE
+        val start = (segment.startMs + deltaMs).coerceIn(0L, latestStart)
+        val end = start + length
+        if (start == segment.startMs && end == segment.endMs) return
+        EditHistory.pushTimes(runId, segment.id, segment.startMs, segment.endMs)
+        undoDepth = EditHistory.depth(runId)
+        // Keep the line pinned at its new times so a second tap nudges the same
+        // line again instead of whatever the playhead has drifted onto.
+        pinned = segment.copy(startMs = start, endMs = end)
+        scope.launch {
+            db.segmentDao().updateTimes(segment.id, start, end)
+            db.segmentDao().renumber(runId)
+        }
+    }
+
     fun deleteLine(segment: SegmentEntity) {
         EditHistory.pushDelete(runId, segment)
         undoDepth = EditHistory.depth(runId)
@@ -292,7 +318,11 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             ) {
                 Text("Export", style = MaterialTheme.typography.labelLarge)
             }
-            TextButton(onClick = { undo() }, enabled = undoDepth > 0) {
+            TextButton(
+                onClick = { undo() },
+                enabled = undoDepth > 0,
+                modifier = Modifier.testTag("undo")
+            ) {
                 Text("Undo", style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -499,6 +529,25 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             TextButton(onClick = { deleteLine(target) }) {
                                 Text("Delete", color = CaptionAmber)
                             }
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { target?.let { nudge(it, -100) } },
+                            enabled = target != null,
+                            modifier = Modifier.testTag("nudge-earlier")
+                        ) {
+                            Text("−0.1 s", style = MaterialTheme.typography.labelLarge)
+                        }
+                        TextButton(
+                            onClick = { target?.let { nudge(it, 100) } },
+                            enabled = target != null,
+                            modifier = Modifier.testTag("nudge-later")
+                        ) {
+                            Text("+0.1 s", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     OutlinedTextField(

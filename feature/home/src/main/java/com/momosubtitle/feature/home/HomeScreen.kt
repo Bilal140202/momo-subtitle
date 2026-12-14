@@ -93,11 +93,14 @@ fun HomeScreen(
     val runs by db.runDao().observeRecent(50).collectAsState(initial = emptyList())
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
 
+    // Summed first, then written. A 30-second clip floored to "0 min", which
+    // reads as a bug to anyone with a clip on screen, so anything under a
+    // minute says so instead of rounding down to nothing.
     val totalSeconds = projects.sumOf { it.durationSec }
-    val mediaLabel = if (totalSeconds >= 3600) {
-        "%.1f h".format(totalSeconds / 3600.0)
-    } else {
-        "${(totalSeconds / 60).toInt()} min"
+    val mediaLabel = when {
+        totalSeconds >= 3600 -> "%.1f h".format(totalSeconds / 3600.0)
+        totalSeconds > 0 && totalSeconds < 60 -> "<1 min"
+        else -> "${(totalSeconds / 60).toInt()} min"
     }
     val done = runs.count { it.status == RunStatus.DONE.name }
 
