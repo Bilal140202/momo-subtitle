@@ -225,9 +225,20 @@ class StudioTest {
         assertTrue("edits are recorded for undo (depth $depthAfterEdits)", depthAfterEdits >= 2)
 
         compose.waitForIdle()
-        val shot = compose.onNodeWithTag("active-caption-field").captureToImage().asAndroidBitmap()
-        File(outDir, "studio-edit.png").outputStream().use {
-            shot.compress(Bitmap.CompressFormat.PNG, 100, it)
+        // A screenshot is evidence, not an assertion. captureToImage throws
+        // "width and height must be > 0" when the field is scrolled out of view or
+        // has not been placed yet, and that turned a passing test red on the
+        // 1080x1920 leg. The frame is worth having; it is not worth failing over.
+        runCatching {
+            compose.onNodeWithTag("active-caption-field").captureToImage().asAndroidBitmap()
+        }.onSuccess { shot ->
+            File(outDir, "studio-edit.png").outputStream().use {
+                shot.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }.onFailure { failure ->
+            File(outDir, "studio-edit.MISSING.txt").writeText(
+                "the caption field could not be captured: ${failure.message}"
+            )
         }
         captureScreen(outDir, "studio.png")
     }

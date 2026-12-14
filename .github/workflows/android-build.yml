@@ -214,7 +214,11 @@ jobs:
             # The store frames of the studio, the export and the notification need a
             # project with captions, which the suite leaves behind. The release APK
             # goes back on first so the frames are the shipped app, not the debug one.
-            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb exec-out run-as com.momosubtitle.app cat files/japanese-speech.mp4 > /tmp/clip.mp4; adb push /tmp/clip.mp4 /sdcard/Download/japanese-speech.mp4; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/japanese-speech.mp4; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; fi
+            # Empty the library (the database only, so the downloaded models stay)
+            # and make one real run with the app's own pipeline. The media store route
+            # did not work on this image: the scan broadcast is a no-op since API 29,
+            # so the clip never appeared and the import never happened.
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > store-run.log; fi
             # The release APK goes back on after the library is emptied, so the frames
             # are the shipped app with exactly one finished project in it: the real
             # clip, imported through the app's own share intent and run to completion.
@@ -255,6 +259,7 @@ jobs:
             artifacts/
             instrument.log
             translation-instrument.log
+            store-run.log
             crash.txt
             logcat.txt
             meminfo.txt

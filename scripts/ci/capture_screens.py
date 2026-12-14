@@ -278,42 +278,14 @@ def capture_store_flow():
 
     try:
         demo_mode_on()
-        # The library was emptied before this step and the clip was put back on the
-        # device, so the run below is the only project there is. That is the Home
-        # frame: one finished project, real speech, nothing left over from a test.
-        uri = media_uri_for("japanese-speech.mp4")
-        if uri is None:
-            step("import", False, "japanese-speech.mp4 is not in the media store")
-            return
+        # The library was emptied and one real run was made before this step, so
+        # the app holds exactly one project: the real clip, transcribed by the app
+        # itself. That is the Home frame, and the walk below opens it.
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
-        adb("shell", "am", "start", "-a", "android.intent.action.SEND",
-            "-t", "video/mp4", "--eu", "android.intent.extra.STREAM", uri,
-            "-n", "com.momosubtitle.app/.MainActivity")
-        time.sleep(10)
-        dump_screen("import")
-        screencap("04-import.png")
-        step("import", True, uri)
-
-        # Whatever the import screen asks for, it ends in a start.
-        for label in ("Start transcription", "Download the 57 MB model and start", "Start"):
-            if tap_label(label):
-                step("start run", True, label)
-                break
-        else:
-            step("start run", False, "no start action after the import intent")
-
-        deadline = time.time() + 600
-        done = False
-        while time.time() < deadline:
-            screen = ui_xml()
-            if "Finished" in screen or "100%" in screen:
-                done = True
-                break
-            time.sleep(6)
-        step("run finished", done)
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        time.sleep(4)
+        adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
+        time.sleep(8)
         screencap("05-home-one-project.png")
+        dump_screen("05-home")
         step("home", True)
 
         point = first_clickable_below(ui_xml())
@@ -427,7 +399,6 @@ def main():
 
     capture_launcher()
     capture_themed_launcher()
-    capture_store_flow()
 
 
 if __name__ == "__main__":
