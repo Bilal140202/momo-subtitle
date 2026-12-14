@@ -216,8 +216,14 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     var sessionBefore by remember { mutableStateOf<SegmentEntity?>(null) }
     var undoDepth by remember { mutableStateOf(EditHistory.depth(runId)) }
 
-    LaunchedEffect(target?.id) {
-        draft = target?.englishText.orEmpty()
+    // The field follows the line, and a line's words can change without its id
+    // changing: a split keeps the first half's id while replacing its text, and
+    // the field then went on showing the parent sentence. Typing into that field
+    // would have rewritten both halves. So the effect keys on what the line
+    // actually is, and it never overwrites words someone is in the middle of.
+    var fieldFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(target?.id, target?.englishText, target?.startMs, target?.endMs) {
+        if (!fieldFocused) draft = target?.englishText.orEmpty()
     }
 
     fun commitSession() {
@@ -721,6 +727,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             .fillMaxWidth()
                             .testTag("active-caption-field")
                             .onFocusChanged { focus ->
+                                fieldFocused = focus.isFocused
                                 if (focus.isFocused) {
                                     if (pinned == null) {
                                         pinned = target

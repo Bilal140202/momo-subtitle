@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -157,6 +158,35 @@ class TimingSplitTest {
         assertEquals("the words are shared out, not copied", line, "${first.englishText} ${second.englishText}")
         assertTrue("the first half has words", first.englishText.isNotBlank())
         assertTrue("the second half has words", second.englishText.isNotBlank())
+
+        // The field has to show the half that is selected, not the sentence the
+        // line used to be. A stale field is worse than a stale label: typing
+        // into it would rewrite both halves.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onNodeWithTag("active-caption-field")
+                    .assertTextContains(first.englishText, substring = true)
+                true
+            }.getOrDefault(false)
+        }
+        assertEquals(
+            "the field does not still hold the parent sentence",
+            0,
+            compose.onAllNodesWithText(line, substring = true).fetchSemanticsNodes()
+                .count { it.config[SemanticsProperties.Text].any { t -> t.text == line } }
+        )
+
+        // And the second half shows its own words when it is selected.
+        compose.onAllNodesWithTag("cue-row")[1].performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onNodeWithTag("active-caption-field")
+                    .assertTextContains(second.englishText, substring = true)
+                true
+            }.getOrDefault(false)
+        }
+        compose.onAllNodesWithTag("cue-row")[0].performClick()
+        Thread.sleep(400)
 
         Thread.sleep(600)
         capture("studio-split-after.png")
