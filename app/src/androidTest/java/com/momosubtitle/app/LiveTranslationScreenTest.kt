@@ -12,6 +12,10 @@ import com.momosubtitle.core.common.job.ImportRequest
 import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.core.models.ModelCatalog
 import com.momosubtitle.core.models.ModelRepository
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.momosubtitle.core.translation.Translation
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.processing.ProcessingScreen
@@ -158,16 +162,21 @@ class LiveTranslationScreenTest {
      * Silence is the only failure, because silence is what makes a person decide
      * the app is broken.
      *
-     * This is a labelled fallback, not the cold test. To make the pair genuinely
-     * cold the test has to delete the downloaded ML Kit model first, and ML Kit is
-     * an `implementation` dependency of :core:translation, so its classes are not
-     * on this module's test classpath. One `androidTestImplementation` line plus a
-     * RemoteModelManager delete makes it real; until then this asserts the weaker
-     * thing and says so.
+     * The pair is made genuinely cold first: the downloaded Hindi model is
+     * deleted, so this is the first run a person actually has with a new language
+     * and not a warm one pretending.
      */
     @Test
     fun aPairThatIsNotReadyNeverLeavesTheScreenSilent() {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+        // Cold on purpose: delete the downloaded target model, so the run has to
+        // fetch it and the screen has something to say about it.
+        runBlocking {
+            runCatching {
+                val hindi = TranslateRemoteModel.Builder(TranslateLanguage.HINDI).build()
+                Tasks.await(RemoteModelManager.getInstance().deleteDownloadedModel(hindi))
+            }
+        }
         val runId = startTheRun()
         showTheScreen(runId)
 

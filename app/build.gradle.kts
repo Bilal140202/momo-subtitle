@@ -165,6 +165,9 @@ dependencies {
     androidTestImplementation(project(":feature:export"))
     androidTestImplementation(project(":feature:settings"))
     androidTestImplementation(libs.androidx.test.runner)
+    // Test-only: lets the cold-pair test delete the downloaded ML Kit model so it
+    // can assert what a first run with a new language actually shows.
+    androidTestImplementation(libs.mlkit.translate)
     androidTestImplementation(project(":core:translation"))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
