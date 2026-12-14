@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -126,6 +127,23 @@ class TimingSplitTest {
         // should be. The button is enabled only while the playhead is inside the
         // line with room on both sides, so its enabled state is the signal.
         compose.onNodeWithTag("play-pause").performClick()
+        // Say what the screen actually shows three seconds after pressing play,
+        // instead of only failing on the wait. The playhead's own text is the
+        // honest answer to "did it start".
+        Thread.sleep(3_000)
+        val playheadText = runCatching {
+            compose.onNodeWithTag("playhead").fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+        }.getOrNull()
+        val splitEnabled = runCatching {
+            compose.onNodeWithTag("split-line").assertIsEnabled(); true
+        }.getOrDefault(false)
+        File(outDir, "split-diag.txt").writeText(
+            "playhead=$playheadText splitEnabled=$splitEnabled\n" +
+                runBlocking { Graph.database.segmentDao().forRun(runId) }
+                    .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" }
+        )
+        capture("studio-split-diag.png")
         compose.waitUntil(timeoutMillis = 30_000) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
