@@ -21,6 +21,24 @@ object TimeFormat {
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
     }
 
+    /**
+     * The cue list's own clock: 0:01.1, 1:04:09.3.
+     *
+     * The card above the list shows milliseconds because that is where someone
+     * nudges by a tenth; the rows used to drop them entirely, so the same line
+     * read 00:00:01,100 in one place and 0:01 in the other. Tenths keep the two
+     * agreeing without making every row a wall of digits.
+     */
+    fun tenths(ms: Long): String {
+        val safe = ms.coerceAtLeast(0)
+        val total = safe / 1000
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        val tenth = (safe % 1000) / 100
+        return if (h > 0) "%d:%02d:%02d.%d".format(h, m, s, tenth) else "%d:%02d.%d".format(m, s, tenth)
+    }
+
     /** SRT-style stamp: 00:00:02,100 */
     fun stamp(ms: Long): String {
         val h = ms / 3_600_000

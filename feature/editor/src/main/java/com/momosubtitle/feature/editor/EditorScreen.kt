@@ -536,23 +536,36 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             }
                         }
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
+                    // A segmented stepper. Two loose words on the card read as
+                    // a label showing the step size, not as something to press,
+                    // while the chips just below clearly are pressable. This is
+                    // the control people use on every line, so it gets a border,
+                    // a fill and two halves that respond to a finger.
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.padding(vertical = Spacing.sm)
                     ) {
-                        TextButton(
-                            onClick = { target?.let { nudge(it, -100) } },
-                            enabled = target != null,
-                            modifier = Modifier.testTag("nudge-earlier")
-                        ) {
-                            Text("−0.1 s", style = MaterialTheme.typography.labelLarge)
-                        }
-                        TextButton(
-                            onClick = { target?.let { nudge(it, 100) } },
-                            enabled = target != null,
-                            modifier = Modifier.testTag("nudge-later")
-                        ) {
-                            Text("+0.1 s", style = MaterialTheme.typography.labelLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StepperHalf(
+                                label = "−0.1 s",
+                                enabled = target != null,
+                                tag = "nudge-earlier",
+                                onClick = { target?.let { nudge(it, -100) } }
+                            )
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .height(28.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant)
+                            )
+                            StepperHalf(
+                                label = "+0.1 s",
+                                enabled = target != null,
+                                tag = "nudge-later",
+                                onClick = { target?.let { nudge(it, 100) } }
+                            )
                         }
                     }
                     OutlinedTextField(
@@ -662,7 +675,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(Spacing.md)) {
                         Column(Modifier.width(64.dp)) {
                             Text(
-                                TimeFormat.clock(segment.startMs),
+                                TimeFormat.tenths(segment.startMs),
                                 style = MonoSmall,
                                 color = if (isActive) {
                                     MaterialTheme.colorScheme.primary
@@ -671,7 +684,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                                 }
                             )
                             Text(
-                                TimeFormat.clock(segment.endMs),
+                                TimeFormat.tenths(segment.endMs),
                                 style = MonoSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
@@ -772,5 +785,27 @@ internal fun mediaAspect(context: Context, uriString: String): Float {
         0f
     } finally {
         runCatching { retriever.release() }
+    }
+}
+
+/** One half of the nudge stepper: pressable, with a pressed state of its own. */
+@Composable
+private fun StepperHalf(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            }
+        )
     }
 }
