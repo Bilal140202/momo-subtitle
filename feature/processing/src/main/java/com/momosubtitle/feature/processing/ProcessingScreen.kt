@@ -474,10 +474,13 @@ private fun stageDetail(progress: RunProgress, stage: String, mode: String): Str
         progress.phase == RunProgress.Phase.TRANSLATING && progress.linesTotal > 0 ->
             "Translating line ${progress.linesDone} of ${progress.linesTotal}"
         progress.phase == RunProgress.Phase.TRANSLATING -> stage
+        // Finished comes before the chunk counter: a done run used to read
+        // "Part 128 of 128 · translating" under a Complete chip, which says the
+        // work is still going while the screen says it stopped.
+        progress.phase == RunProgress.Phase.FINISHED -> "Done"
         progress.hasChunks -> "Part ${progress.done} of ${progress.total} · ${doingWord(mode)}"
         progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out"
         progress.phase == RunProgress.Phase.FINISHING -> "Putting the captions in order"
-        progress.phase == RunProgress.Phase.FINISHED -> "Done"
         else -> "Getting ready"
     }
 
