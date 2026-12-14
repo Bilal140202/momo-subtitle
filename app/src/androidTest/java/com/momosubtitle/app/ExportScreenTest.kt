@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.momosubtitle.core.common.export.ExportJob
 import com.momosubtitle.core.subtitles.Cue
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.export.ExportScreen
@@ -41,6 +42,16 @@ class ExportScreenTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
+
+    @Before
+    fun startFromACleanJob() {
+        // ExportJob is a process-wide singleton, and ExportBackgroundTest runs
+        // before this class and finishes an export without resetting it. The
+        // screen then opens on "Saved", the export button is not composed at all,
+        // and the click fails with "could not find any node". Starting from a
+        // known state is what makes this test about the screen.
+        ExportJob.reset()
+    }
 
     @Before
     fun allowNotifications() {

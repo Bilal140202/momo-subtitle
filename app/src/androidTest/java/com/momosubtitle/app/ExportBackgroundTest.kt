@@ -17,6 +17,7 @@ import com.momosubtitle.app.service.ExportService
 import com.momosubtitle.core.common.export.ExportCue
 import com.momosubtitle.core.common.export.ExportJob
 import com.momosubtitle.core.common.export.ExportRequest
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,6 +49,14 @@ class ExportBackgroundTest {
                 Manifest.permission.POST_NOTIFICATIONS
             )
         }
+    }
+
+    @After
+    fun leaveTheJobClean() {
+        // This test finishes an export and leaves it in ExportJob, which is a
+        // process-wide singleton. The next class that opens the export screen
+        // would find "Saved" instead of the export button.
+        ExportJob.reset()
     }
 
     @Test
