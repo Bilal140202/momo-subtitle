@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -133,6 +134,20 @@ class TimingMergeTest {
         assertEquals("the merged line keeps the first start", 0L, merged.startMs)
         assertEquals("and takes the second line's end", 3_000L, merged.endMs)
 
+        // The screen has to show one row before the frame is shot. The first
+        // run of this test passed on the database and photographed a screen
+        // that still had two rows in it, which is exactly the gap between a
+        // feature that works and a screen that shows it working.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size == 1
+            }.getOrDefault(false)
+        }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onAllNodesWithText(second, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
         Thread.sleep(600)
         capture("studio-merge-after.png")
 
