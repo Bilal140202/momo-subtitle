@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.momosubtitle.core.common.Graph
@@ -123,6 +125,27 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             }
         }
         exoPlayer.addListener(listener)
+    }
+
+    // The preview takes the shape of the video it is showing. A 9:16 short in a
+    // 16:9 box sits in the middle of the frame with black pillars either side,
+    // which wastes most of the screen and tells a vertical-video user that the
+    // app was not made for them. The caption overlay is drawn at the size of
+    // this box, so tying the box to the video keeps the preview true: what the
+    // overlay shows here is what the export burns into the file.
+    var videoAspect by remember { mutableStateOf(16f / 9f) }
+    DisposableEffect(exoPlayer) {
+        val sizeListener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val w = videoSize.width
+                val h = videoSize.height
+                if (w > 0 && h > 0) {
+                    videoAspect = (w * videoSize.pixelWidthHeightRatio) / h
+                }
+            }
+        }
+        exoPlayer.addListener(sizeListener)
+        onDispose { exoPlayer.removeListener(sizeListener) }
     }
     val listState = rememberLazyListState()
 
@@ -287,13 +310,25 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             // ---- Player, with the caption drawn by the export's own renderer ----
             var boxWidth by remember { mutableStateOf(0) }
             var boxHeight by remember { mutableStateOf(0) }
+            // Fit the video's rectangle inside the width available and half the
+            // screen's height, so a tall short is not so tall that the caption
+            // list below it disappears.
+            val config = LocalConfiguration.current
+            val widthLimit = config.screenWidthDp.dp - Spacing.xl * 2
+            val heightLimit = config.screenHeightDp.dp * 0.5f
+            val previewWidth = if (widthLimit / videoAspect > heightLimit) {
+                heightLimit * videoAspect
+            } else {
+                widthLimit
+            }
+            val previewHeight = previewWidth / videoAspect
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.xl)
+                    .width(previewWidth)
+                    .height(previewHeight)
+                    .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black)
-                    .aspectRatio(16f / 9f)
                     .onSizeChanged {
                         boxWidth = it.width
                         boxHeight = it.height

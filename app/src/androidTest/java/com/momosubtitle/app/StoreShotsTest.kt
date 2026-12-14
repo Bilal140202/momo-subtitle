@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -192,27 +193,22 @@ class StoreShotsTest {
             }
         }
 
-        // Play first, then let the picture and the playhead both move: a shot
-        // taken at zero with the player paused is a shot of the player's
-        // background. The overlay only appears once a cue is live under the
-        // playhead, so this waits after the press, not before it.
-        compose.waitUntil(timeoutMillis = 20_000) {
-            runCatching {
-                compose.onAllNodesWithTag("play-pause").fetchSemanticsNodes().isNotEmpty()
-            }.getOrDefault(false)
-        }
-        // Pressing play while a line has focus closes the line instead of
-        // starting playback, so the first press can be spent on that. Press
-        // twice, with the position given a chance to move in between.
-        compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(1_200)
-        compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(2_500)
+        // Wait until the picture and a caption are both there, then press play
+        // once. The press has to start playback on its own: a screenshot taken
+        // with the playhead on zero is a screenshot of the player's background,
+        // and a press that only closes a text field would hide that.
         compose.waitUntil(timeoutMillis = 30_000) {
             runCatching {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        compose.onNodeWithTag("play-pause").performClick()
+        compose.waitUntil(timeoutMillis = 25_000) {
+            runCatching {
+                compose.onAllNodesWithText("0:00").fetchSemanticsNodes().isEmpty()
+            }.getOrDefault(false)
+        }
+        Thread.sleep(1_200)
         compose.waitForIdle()
         Thread.sleep(1_000)
         capture("store-studio.png")
