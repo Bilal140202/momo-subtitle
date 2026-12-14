@@ -1,10 +1,11 @@
 package com.momosubtitle.app
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,7 +29,7 @@ import java.io.File
 class ScreenShotTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun theImportScreenIsCaptured() {
@@ -37,6 +38,7 @@ class ScreenShotTest {
             "burnin"
         ).apply { mkdirs() }
 
+        hideNavigationBars(compose.activity)
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -131,6 +133,7 @@ class ScreenShotTest {
             )
         }
 
+        hideNavigationBars(compose.activity)
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {

@@ -1,13 +1,14 @@
 package com.momosubtitle.app
 
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import android.net.Uri
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,7 +37,7 @@ import java.io.File
 class HomePosterTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
@@ -90,6 +91,7 @@ class HomePosterTest {
         Thumbnailer.posterFile(target, projectId).delete()
         seedProject(projectId, Uri.fromFile(clip).toString(), "big-buck-bunny.mp4")
 
+        hideNavigationBars(compose.activity)
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(
@@ -124,6 +126,7 @@ class HomePosterTest {
         Thumbnailer.posterFile(target, projectId).delete()
         seedProject(projectId, "", "missing-file.mp4")
 
+        hideNavigationBars(compose.activity)
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(

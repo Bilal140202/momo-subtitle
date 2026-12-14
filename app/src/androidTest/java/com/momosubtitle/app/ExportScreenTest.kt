@@ -2,11 +2,12 @@ package com.momosubtitle.app
 
 import android.Manifest
 import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import android.net.Uri
 import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,7 +38,7 @@ import java.io.File
 class ExportScreenTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
@@ -85,6 +86,7 @@ class ExportScreenTest {
             )
         }
 
+        hideNavigationBars(compose.activity)
         compose.setContent {
             MomoSubtitleTheme(darkTheme = true) {
                 Surface(color = MaterialTheme.colorScheme.background) {
