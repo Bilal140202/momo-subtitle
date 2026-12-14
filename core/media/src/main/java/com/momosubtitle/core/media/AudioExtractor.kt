@@ -184,7 +184,15 @@ class AudioExtractor(private val context: Context) {
         return ExtractResult(outFile, durationMs)
     }
 
-    /** Streaming linear resampler with sub-sample carry across buffer boundaries. */
+    /**
+     * Streaming linear resampler with sub-sample carry across buffer boundaries.
+     *
+     * It writes whole buffers, not samples. Writing one byte at a time through a
+     * BufferedOutputStream cost two synchronized calls per sample, and an hour of
+     * audio is 58 million samples: 116 million synchronized writes took twenty-five
+     * minutes on the emulator, which was the largest single cost in the pipeline and
+     * larger than the transcription itself.
+     */
     private class Resampler(private var srcRate: Int) {
         private var position = 0.0
 
@@ -195,30 +203,40 @@ class AudioExtractor(private val context: Context) {
 
         fun process(input: ShortArray, out: java.io.OutputStream): Long {
             if (input.isEmpty()) return 0
-            var written = 0L
             if (srcRate == WavFile.SAMPLE_RATE) {
-                for (s in input) writeSample(out, s)
+                val bytes = ByteArray(input.size * 2)
+                var j = 0
+                for (s in input) {
+                    val v = s.toInt()
+                    bytes[j++] = (v and 0xFF).toByte()
+                    bytes[j++] = ((v shr 8) and 0xFF).toByte()
+                }
+                out.write(bytes, 0, j)
                 return input.size.toLong()
             }
             val ratio = srcRate.toDouble() / WavFile.SAMPLE_RATE
+            val capacity = (((input.size / ratio).toInt() + 8).coerceAtLeast(16)) * 2
+            val bytes = ByteArray(capacity)
+            var j = 0
+            var written = 0L
             while (position + 1 < input.size) {
                 val i0 = position.toInt()
                 val frac = position - i0
                 val value = (input[i0] * (1.0 - frac) + input[i0 + 1] * frac).roundToLong()
-                    .coerceIn(Short.MIN_VALUE.toLong(), Short.MAX_VALUE.toLong()).toShort()
-                writeSample(out, value)
+                    .coerceIn(Short.MIN_VALUE.toLong(), Short.MAX_VALUE.toLong()).toInt()
+                if (j + 1 >= bytes.size) {
+                    out.write(bytes, 0, j)
+                    j = 0
+                }
+                bytes[j++] = (value and 0xFF).toByte()
+                bytes[j++] = ((value shr 8) and 0xFF).toByte()
                 position += ratio
                 written++
             }
+            if (j > 0) out.write(bytes, 0, j)
             position -= input.size
             if (position < 0) position = 0.0
             return written
-        }
-
-        private fun writeSample(out: java.io.OutputStream, s: Short) {
-            val v = s.toInt()
-            out.write(v and 0xFF)
-            out.write((v shr 8) and 0xFF)
         }
     }
 }
