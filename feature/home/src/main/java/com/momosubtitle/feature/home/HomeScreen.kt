@@ -85,10 +85,13 @@ fun HomeScreen(
     val projects by db.projectDao().observeAll().collectAsState(initial = emptyList())
 
     val totalSeconds = projects.sumOf { it.durationSec }
-    val mediaLabel = if (totalSeconds >= 3600) {
-        "%.1f h".format(totalSeconds / 3600.0)
-    } else {
-        "${(totalSeconds / 60).toInt()} min"
+    // Sum first, then label: flooring each figure to whole minutes said "0 min"
+    // over a 19-second clip. Anything above zero but under a minute is "<1 min".
+    val mediaLabel = when {
+        totalSeconds >= 3600 -> "%.1f h".format(totalSeconds / 3600.0)
+        totalSeconds >= 60 -> "${(totalSeconds / 60).toInt()} min"
+        totalSeconds > 0 -> "<1 min"
+        else -> "0 min"
     }
     val done = runs.count { it.status == RunStatus.DONE.name }
 
@@ -166,7 +169,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)
             ) {
                 Figure(mediaLabel, "of media")
-                Figure("${projects.size}", "projects")
+                Figure("${projects.size}", if (projects.size == 1) "project" else "projects")
                 Figure("$done", "finished")
             }
         }
