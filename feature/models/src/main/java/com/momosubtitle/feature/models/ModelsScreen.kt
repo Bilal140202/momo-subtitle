@@ -188,8 +188,11 @@ fun ModelsScreen() {
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
+                            // The app's own mark, the same one Home carries.
+                            // It used to read "W" here, a leftover that made
+                            // the two headers disagree.
                             Text(
-                                "W",
+                                "M",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = IndigoPrimary
