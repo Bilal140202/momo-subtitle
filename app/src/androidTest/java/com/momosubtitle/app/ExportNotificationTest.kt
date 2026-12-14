@@ -116,10 +116,24 @@ class ExportNotificationTest {
             Thread.sleep(500)
         }
         // The shade settles a moment after the last update; give it that moment
-        // rather than catching it mid-swap and calling that a bug.
-        Thread.sleep(1_500)
+        // rather than catching it mid-swap and calling that a bug. On API 35 the
+        // system leaves a placeholder of its own on the export channel (id
+        // 2147483647, empty title, not ongoing) while the service is still alive
+        // after its notification was replaced, so settling means the channel
+        // holds the finished one alone. How long that took is written down, so a
+        // pass cannot hide a bar that sat there for ten seconds.
+        val settleStart = System.currentTimeMillis()
+        val beforeSettle = active().count { it.notification.channelId == exportChannel }
+        val settleDeadline = settleStart + 15_000
+        while (System.currentTimeMillis() < settleDeadline) {
+            if (active().count { it.notification.channelId == exportChannel } <= 1) break
+            Thread.sleep(250)
+        }
+        val settleMs = System.currentTimeMillis() - settleStart
 
         val after = active()
+        report.appendLine("export-channel notifications before settling: $beforeSettle")
+        report.appendLine("settle time ms: $settleMs")
         report.appendLine("finished notification present: ${done != null}")
         fun ongoing(n: Notification) = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
         fun title(n: Notification) =
