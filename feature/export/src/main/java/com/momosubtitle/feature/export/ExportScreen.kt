@@ -312,10 +312,14 @@ private fun DoneExport(name: String, uri: Uri?, captions: Int, onAnother: () -> 
         val media = uri ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             bytes = runCatching {
-                context.contentResolver.openFileDescriptor(media, "r")?.use { it.statSize }
-                    ?: File(media.path.orEmpty()).length()
+                if (media.scheme == null || media.scheme == "file") {
+                    File(media.path.orEmpty()).length()
+                } else {
+                    context.contentResolver.openFileDescriptor(media, "r")?.use { it.statSize } ?: 0L
+                }
             }.getOrDefault(0L)
             poster = firstFrame(context, media)
+            android.util.Log.i("MomoExportDone", "uri=$media bytes=$bytes frame=${poster != null}")
         }
     }
     Column {
@@ -411,6 +415,7 @@ private fun firstFrame(context: Context, uri: Uri): Bitmap? {
         }
         retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
     } catch (e: Exception) {
+        android.util.Log.i("MomoExportDone", "frame failed: ${e.javaClass.simpleName} ${e.message}")
         null
     } finally {
         runCatching { retriever.release() }
