@@ -11,7 +11,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
@@ -141,19 +143,29 @@ class TimingNudgeTest {
         }
 
         val before = secondLine()
-        // A disabled nudge button swallows the tap and the failure then looks
-        // like the feature not working, so say which one it is.
         compose.onNodeWithTag("nudge-later").assertIsEnabled()
+
+        fun dump(tag: String) {
+            File(outDir, "timing-dump-$tag.txt").writeText(
+                runBlocking { Graph.database.segmentDao().forRun(runId) }
+                    .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" } +
+                    "\nundo depth: " + com.momosubtitle.feature.editor.EditHistory.depth(runId)
+            )
+        }
+
+        // Two ways to press the same button, and a dump after each. A finger
+        // sends a touch; if a touch does nothing while the button's own click
+        // action works, then something is over the button rather than the
+        // button being broken - and that is a fact worth knowing instead of
+        // another guess.
         compose.onNodeWithTag("nudge-later").performClick()
-        // Dump every line's times to a file as well as asserting: if the wrong
-        // row moved, the dump says so, and if nothing moved it says that too.
-        // Guessing between those two from a timeout is not worth another run.
-        Thread.sleep(1_000)
-        File(outDir, "timing-dump.txt").writeText(
-            runBlocking { Graph.database.segmentDao().forRun(runId) }
-                .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" } +
-                "\nundo depth: " + com.momosubtitle.feature.editor.EditHistory.depth(runId)
-        )
+        Thread.sleep(1_500)
+        dump("touch")
+
+        compose.onNodeWithTag("nudge-later").performSemanticsAction(SemanticsActions.OnClick)
+        Thread.sleep(1_500)
+        dump("action")
+
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs != before.startMs }
         val afterOne = secondLine()
         assertEquals("the start moved by a tenth of a second", before.startMs + 100, afterOne.startMs)
