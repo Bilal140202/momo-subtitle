@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -114,17 +115,18 @@ class TimingSplitTest {
 
         // Play for a moment and pause: the playhead is now somewhere inside the
         // line, which is exactly how a person decides where the cut belongs.
+        // Play and watch for the moment the split becomes possible, rather than
+        // sleeping for a fixed time and hoping the playhead is where it should
+        // be. The button is enabled only while the playhead is inside the line
+        // with room on both sides, so its enabled state is the signal.
         compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(900)
-        compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(500)
-
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = 20_000) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
                 true
             }.getOrDefault(false)
         }
+        compose.onNodeWithTag("play-pause").performClick()
         Thread.sleep(400)
         capture("studio-split-before.png")
 
@@ -232,10 +234,18 @@ class TimingSplitTest {
             }.getOrDefault(false)
         }
 
+        // Stop at about one second in, which is where the comma sits, so the
+        // punctuation rule is the one under test rather than whichever boundary
+        // a fixed sleep happened to land near.
         compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(1_000)
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithText("0:01", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
         compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(500)
+        Thread.sleep(400)
 
         compose.waitUntil(timeoutMillis = 10_000) {
             runCatching {
