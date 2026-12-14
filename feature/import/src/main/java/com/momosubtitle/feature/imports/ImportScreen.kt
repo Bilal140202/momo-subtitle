@@ -427,7 +427,8 @@ fun ImportScreen(
             Text(
                 "${CaptionLanguages.label(target)} captions need a one-time download of " +
                     "${TimeFormat.humanBytes(downloadBytes)} on this phone, because it has no " +
-                    "Google Play services to translate with.",
+                    "Google Play services to translate with. On a slow connection that is a " +
+                    "minute or two before the first captions appear.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
