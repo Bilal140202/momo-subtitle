@@ -211,6 +211,10 @@ jobs:
             adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             adb shell am force-stop com.momosubtitle.app
             if [ "${{ matrix.translation }}" = "true" ]; then adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee translation-instrument.log; else echo "no translation engine on this image; UI suite only" > translation-instrument.log; fi
+            # The store frames of the studio, the export and the notification need a
+            # project with captions, which the suite leaves behind. The release APK
+            # goes back on first so the frames are the shipped app, not the debug one.
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb install -r $(ls apk/momo-subtitle-*universal-release.apk 2>/dev/null | head -1) && python3 scripts/ci/capture_screens.py screenshots --store-only; fi
             mkdir -p artifacts/burnin
             # A file that is not on the device must not arrive as a file: the redirect
             # used to turn the "No such file" text into a .png, so a missing frame

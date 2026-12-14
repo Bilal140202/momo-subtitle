@@ -144,6 +144,123 @@ def capture_themed_launcher():
         print(f"themed icon capture skipped: {exc}")
 
 
+def tap_label(label, by_description=False, attempts=4):
+    """Tap the node with this label, retrying while the screen settles."""
+    for _ in range(attempts):
+        point = centre_of(ui_xml(), label, by_description)
+        if point is not None:
+            adb("shell", "input", "tap", str(point[0]), str(point[1]))
+            return True
+        time.sleep(2)
+    return False
+
+
+def first_clickable_below(xml, top_fraction=0.25):
+    """Centre of the first clickable node below the header.
+
+    Used for the project list on Home, whose rows are cards rather than labels:
+    the newest project is the first row, and its own name changes with the run.
+    """
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+    screen = root.find(".")
+    height = 0
+    for node in root.iter("node"):
+        match = BOUNDS.match(node.get("bounds") or "")
+        if match:
+            height = max(height, int(match.group(4)))
+    for node in root.iter("node"):
+        if node.get("clickable") != "true":
+            continue
+        match = BOUNDS.match(node.get("bounds") or "")
+        if not match:
+            continue
+        x1, y1, x2, y2 = (int(value) for value in match.groups())
+        if height and y1 < height * top_fraction:
+            continue
+        if x2 - x1 < 200 or y2 - y1 < 40:
+            continue
+        return ((x1 + x2) // 2, (y1 + y2) // 2)
+    return None
+
+
+def capture_store_flow():
+    """The states the Play listing promises, photographed from the real app.
+
+    Runs after the instrumented suite, because that is what leaves a project with
+    captions in the database. Every frame here is the shipped app drawing itself,
+    not a test composition: Home with the finished project, the studio with the
+    captions on the video, the export running with its percentage and time left,
+    the notification while the app is in the background, and the finished screen.
+    Best effort and logged: a flow that cannot be driven leaves its reason in
+    store-flow.log instead of a gap that looks like a pass.
+    """
+    log_path = os.path.join(OUT, "store-flow.log")
+    steps = []
+
+    def log(line):
+        steps.append(line)
+        print(line)
+        with open(log_path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(steps) + "\n")
+
+    try:
+        adb("shell", "am", "force-stop", "com.momosubtitle.app")
+        adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
+        time.sleep(8)
+        screencap("05-home-with-project.png")
+        log("home captured")
+
+        point = first_clickable_below(ui_xml())
+        if point is None:
+            log("no project row found on Home; the suite left nothing to open")
+            return
+        adb("shell", "input", "tap", str(point[0]), str(point[1]))
+        time.sleep(6)
+        screencap("06-studio-with-captions.png")
+        log(f"tapped the first project at {point}, studio captured")
+
+        if not tap_label("Export", by_description=True):
+            log("no Export action on the studio screen")
+            return
+        time.sleep(4)
+        screencap("07-export-screen.png")
+        log("export screen captured")
+
+        if not tap_label("Export video with captions"):
+            log("no start action on the export screen")
+            return
+        time.sleep(10)
+        screencap("08-export-running.png")
+        log("export running captured")
+
+        adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        time.sleep(4)
+        adb("shell", "cmd", "statusbar", "expand-notifications")
+        time.sleep(2)
+        screencap("09-export-notification.png")
+        adb("shell", "cmd", "statusbar", "collapse")
+        log("notification captured")
+
+        deadline = time.time() + 240
+        while time.time() < deadline:
+            adb("shell", "cmd", "statusbar", "expand-notifications")
+            time.sleep(1)
+            shade = ui_xml()
+            adb("shell", "cmd", "statusbar", "collapse")
+            if "Saved" in shade or "finished" in shade.lower():
+                break
+            time.sleep(5)
+        adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
+        time.sleep(6)
+        screencap("10-export-finished.png")
+        log("finished screen captured")
+    except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
+        log(f"store flow stopped: {exc}")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     # The runner's emulator boots at 320x640, which is too small to be a store
@@ -191,7 +308,14 @@ def main():
 
     capture_launcher()
     capture_themed_launcher()
+    capture_store_flow()
 
 
 if __name__ == "__main__":
-    main()
+    # `--store-only` runs just the post-suite flow, which needs a project with
+    # captions in the database and therefore cannot run before the suite.
+    if "--store-only" in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        capture_store_flow()
+    else:
+        main()
