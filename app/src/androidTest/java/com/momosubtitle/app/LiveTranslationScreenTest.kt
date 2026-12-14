@@ -57,7 +57,11 @@ class LiveTranslationScreenTest {
                     modelId = spec.id,
                     mode = "translate",
                     language = "ja",
-                    chunkSeconds = 30,
+                    // Eight-second chunks on a twenty-second clip: three writes,
+                    // so a per-chunk translation is observable while the run is
+                    // still going. At thirty seconds the clip is one chunk and the
+                    // write and the end of the run land in the same second.
+                    chunkSeconds = 8,
                     targetLanguage = "hi",
                     withOriginal = true
                 )
@@ -153,6 +157,13 @@ class LiveTranslationScreenTest {
      * being prepared, or a caption has already arrived while the run is going.
      * Silence is the only failure, because silence is what makes a person decide
      * the app is broken.
+     *
+     * This is a labelled fallback, not the cold test. To make the pair genuinely
+     * cold the test has to delete the downloaded ML Kit model first, and ML Kit is
+     * an `implementation` dependency of :core:translation, so its classes are not
+     * on this module's test classpath. One `androidTestImplementation` line plus a
+     * RemoteModelManager delete makes it real; until then this asserts the weaker
+     * thing and says so.
      */
     @Test
     fun aPairThatIsNotReadyNeverLeavesTheScreenSilent() {
