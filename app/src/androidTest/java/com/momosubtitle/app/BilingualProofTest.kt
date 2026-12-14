@@ -50,7 +50,22 @@ class BilingualProofTest {
         Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN
     }
 
-    private fun runClip(asset: String, name: String, spoken: String, withOriginal: Boolean, frame: String) {
+    /**
+     * [expectsEnglish] is false for a language the app has no offline pair for.
+     * Korean is one: the offline engine ships Japanese to English and Hindi to
+     * English, and nothing that reads Korean, which is what dropping the M2M100
+     * model from the phone path left behind. The honest expectation there is that
+     * the spoken line is kept - not that a caption comes back in English, which is
+     * what this test used to assert.
+     */
+    private fun runClip(
+        asset: String,
+        name: String,
+        spoken: String,
+        withOriginal: Boolean,
+        frame: String,
+        expectsEnglish: Boolean = true
+    ) {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         val clip = File(target.filesDir, asset)
         instrumentation.context.assets.open(asset).use { s -> clip.outputStream().use { s.copyTo(it) } }
@@ -115,6 +130,13 @@ class BilingualProofTest {
         )
 
         assertTrue("$name: the run should finish, it ended ${run?.status} at ${run?.stage}", segments.isNotEmpty())
+        if (!expectsEnglish) {
+            assertTrue(
+                "$name: with no offline pair the spoken line is kept rather than invented",
+                segments.any { it.englishText.isNotBlank() && !hasLatin(it.englishText) }
+            )
+            return
+        }
         assertTrue(
             "$name: the caption line should be English",
             segments.any { hasLatin(it.englishText) }
@@ -136,13 +158,13 @@ class BilingualProofTest {
     // these are separate runs of the real pipeline anyway.
 
     @Test
-    fun koreanToEnglishWithTheOptionOff() {
-        runClip("korean-speech.m4a", "Korean", "ko", withOriginal = false, frame = "bilingual-ko-off.png")
+    fun koreanHasNoOfflinePairSoTheSpokenLineIsKept() {
+        runClip("korean-speech.m4a", "Korean", "ko", withOriginal = false, frame = "bilingual-ko-off.png", expectsEnglish = false)
     }
 
     @Test
-    fun koreanToEnglishWithTheOptionOn() {
-        runClip("korean-speech.m4a", "Korean", "ko", withOriginal = true, frame = "bilingual-ko-on.png")
+    fun koreanHasNoOfflinePairWithTheOriginalKept() {
+        runClip("korean-speech.m4a", "Korean", "ko", withOriginal = true, frame = "bilingual-ko-on.png", expectsEnglish = false)
     }
 
     @Test
