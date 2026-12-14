@@ -79,15 +79,25 @@ No storage, camera, microphone or location permission is requested.
 
 - App icon: store/play-store-icon-512.png
 - Feature graphic: store/feature-graphic-1024x500.png
-- Phone screenshots: store/screenshots/ plus the current frames in the design
-  record. The 1.0 set should show: home, the studio with captions on the video,
-  the export screen mid-render with the percentage and time left, the finished
-  export, and the notification while the app is closed.
+- Phone screenshots: store/screenshots/ holds the existing 1080x1920 captures
+  from the Android 35 emulator. The 1.0 set should show: home, the studio with
+  captions on the video, the export screen mid-render with the percentage and
+  time left, the finished export, and the notification while the app is closed.
+  The frames in the design record are 320x640 captures from the small test
+  emulator: they are evidence that the screens work, not store art, and they must
+  not be scaled up into the listing.
 
 ## Content rating
 
 No user-generated content is shared, there is no chat, no advertising and no
 in-app purchase. The questionnaire should come out at the lowest rating band.
+
+## What still needs the user
+
+- The developer contact email for the listing.
+- The decision to publish.
+- A versionName bump to 1.0 from prep: the About card reads the version from the
+  build, so the listing and the app will agree only when the build says 1.0.
 
 ## What must not be claimed
 
