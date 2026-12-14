@@ -30,12 +30,16 @@ import java.io.File
  * It landed on StudioSmoothnessTest in one run and ScreenShotTest in the next, so
  * it looked like two screen bugs rather than one piece of test infrastructure.
  *
- * Without [ComposeTestBase] this test throws that exception; with it, the list
- * grows and the frames advance. The first leg is the one that fails without the
- * fix, and it says why in the report rather than leaving a stack trace to read.
+ * The first attempt at a fix gave every Compose test a Looper on its test thread.
+ * The probe showed the looper appeared and the crash did not, and the full suite
+ * then failed StudioTest deterministically: a Looper that is prepared but never
+ * looped swallows the dispatches that used to run inline, so the undo step never
+ * got recorded. That fix was reverted. What is left here is the shape of the
+ * failure - a lazy list growing across driven frames - which is worth exercising
+ * even though it does not reproduce the crash on its own.
  */
 @RunWith(AndroidJUnit4::class)
-class PrefetchFrameTest : ComposeTestBase() {
+class PrefetchFrameTest {
 
     @get:Rule
     val compose = createComposeRule()
@@ -79,10 +83,6 @@ class PrefetchFrameTest : ComposeTestBase() {
         File(outDir, "prefetch-frame-report.txt").writeText(report.toString())
 
         val legs = listOf(
-            ProofLegs.Leg("the test thread has a looper").also {
-                if (looper != null) it.passed("looper present on ${Thread.currentThread().name}")
-                else it.failed("no looper on the test thread, which is what makes the prefetcher throw")
-            },
             ProofLegs.Leg("a lazy list grows under a driven clock").also {
                 // The last row is off screen: a LazyColumn only composes what is
                 // visible, so it has to be scrolled to before it exists. Asserting

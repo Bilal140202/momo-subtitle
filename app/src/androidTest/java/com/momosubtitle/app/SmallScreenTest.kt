@@ -35,7 +35,7 @@ import java.io.File
  * text above it. Run this on a 320x640 profile, not on the listing device.
  */
 @RunWith(AndroidJUnit4::class)
-class SmallScreenTest : ComposeTestBase() {
+class SmallScreenTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

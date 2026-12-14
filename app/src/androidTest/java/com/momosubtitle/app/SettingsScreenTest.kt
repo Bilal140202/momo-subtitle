@@ -28,7 +28,7 @@ import java.io.File
  * the assertions only prove the text exists, the frames prove it reads.
  */
 @RunWith(AndroidJUnit4::class)
-class SettingsScreenTest : ComposeTestBase() {
+class SettingsScreenTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

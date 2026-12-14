@@ -36,7 +36,7 @@ import java.io.File
  * both lines back with their own words and times.
  */
 @RunWith(AndroidJUnit4::class)
-class TimingMergeTest : ComposeTestBase() {
+class TimingMergeTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

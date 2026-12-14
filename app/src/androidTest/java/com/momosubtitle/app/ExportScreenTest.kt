@@ -37,7 +37,7 @@ import java.io.File
  * picture-only test and fail this one.
  */
 @RunWith(AndroidJUnit4::class)
-class ExportScreenTest : ComposeTestBase() {
+class ExportScreenTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

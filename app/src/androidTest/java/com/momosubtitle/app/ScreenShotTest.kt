@@ -26,7 +26,7 @@ import java.io.File
  * CI run publishes what they actually look like instead of a green tick.
  * Import is the empty state a stranger meets; Processing is a finished run.
  */
-class ScreenShotTest : ComposeTestBase() {
+class ScreenShotTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

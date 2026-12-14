@@ -34,7 +34,7 @@ import java.io.File
  * placeholder, so a decoder that quietly returns nothing cannot pass.
  */
 @RunWith(AndroidJUnit4::class)
-class HomePosterTest : ComposeTestBase() {
+class HomePosterTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

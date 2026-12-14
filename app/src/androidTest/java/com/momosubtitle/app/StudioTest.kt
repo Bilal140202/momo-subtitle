@@ -42,7 +42,7 @@ import java.io.File
  * edit, from a stack that lives outside the screen.
  */
 @RunWith(AndroidJUnit4::class)
-class StudioTest : ComposeTestBase() {
+class StudioTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

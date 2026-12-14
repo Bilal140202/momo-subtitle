@@ -37,7 +37,7 @@ import java.io.File
  * edits in.
  */
 @RunWith(AndroidJUnit4::class)
-class TimingNudgeTest : ComposeTestBase() {
+class TimingNudgeTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

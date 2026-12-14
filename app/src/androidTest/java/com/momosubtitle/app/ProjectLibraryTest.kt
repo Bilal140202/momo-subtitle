@@ -41,7 +41,7 @@ import java.io.File
  * "finished" figure cannot drift away from what the library holds.
  */
 @RunWith(AndroidJUnit4::class)
-class ProjectLibraryTest : ComposeTestBase() {
+class ProjectLibraryTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()

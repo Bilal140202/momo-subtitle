@@ -26,7 +26,7 @@ import java.io.File
  * transition, asserts the four agree, and keeps the frame so a person can look
  * at what the number and the bar actually did.
  */
-class ProcessingProgressTest : ComposeTestBase() {
+class ProcessingProgressTest {
 
     @get:Rule
     val compose = createComposeRule()

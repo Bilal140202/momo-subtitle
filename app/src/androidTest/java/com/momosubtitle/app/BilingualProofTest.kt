@@ -34,7 +34,7 @@ import java.io.File
  * clip is the CC BY-SA reading the app's own translation test already uses.
  */
 @RunWith(AndroidJUnit4::class)
-class BilingualProofTest : ComposeTestBase() {
+class BilingualProofTest {
 
     @get:Rule
     val compose = createComposeRule()

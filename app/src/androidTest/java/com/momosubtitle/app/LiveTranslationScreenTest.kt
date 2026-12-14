@@ -28,7 +28,7 @@ import java.io.File
  *
  * It also asserts that no Whisper sound annotation reached the list.
  */
-class LiveTranslationScreenTest : ComposeTestBase() {
+class LiveTranslationScreenTest {
 
     @get:Rule
     val compose = createComposeRule()

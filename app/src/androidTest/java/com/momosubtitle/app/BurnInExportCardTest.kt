@@ -14,7 +14,7 @@ import org.junit.Test
  * style presets a person is told to expect. The export itself is proven on a
  * real file by [BurnInTest].
  */
-class BurnInExportCardTest : ComposeTestBase() {
+class BurnInExportCardTest {
 
     @get:Rule
     val compose = createComposeRule()

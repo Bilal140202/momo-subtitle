@@ -32,7 +32,7 @@ import java.io.File
  * where a person would choose a destination.
  */
 @RunWith(AndroidJUnit4::class)
-class EditorExportTest : ComposeTestBase() {
+class EditorExportTest {
 
     @get:Rule
     val compose = createComposeRule()

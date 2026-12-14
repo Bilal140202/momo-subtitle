@@ -97,3 +97,23 @@ Two lessons:
   repetition: run the suite that used to flake more than once, on a quiet runner,
   and treat repeated green as corroboration rather than proof. If it ever reds,
   the diagnosis was wrong and the search starts again.
+
+### A fix that broke something else, and was reverted
+
+The first attempt at the prefetcher flake prepared a Looper on the test thread for
+all eighteen Compose tests. The probe behaved exactly as designed - `looper=null`
+without the fix, a Looper with it - and the suite then failed `StudioTest`
+deterministically, twice, at the same line: a Looper that is prepared but never
+looped swallows dispatches that used to run inline, so the undo step that screen
+records on focus loss never arrived and the test timed out waiting for it.
+
+The fix is reverted. What survives is what was learned about the crash, not a cure:
+
+- the exception is real, and its message names the precondition;
+- a lazy list growing across driven frames does not reproduce it;
+- giving the test thread a Looper removes the precondition and breaks other tests.
+
+So the flake is still open. The next attempt should be a Compose version whose
+prefetch scheduler does not reach for Choreographer directly, tested the same way -
+fixed build and probe branch dispatched together - rather than another guess at the
+test harness.
