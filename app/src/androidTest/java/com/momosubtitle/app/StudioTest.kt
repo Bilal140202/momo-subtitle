@@ -9,7 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -134,7 +136,21 @@ class StudioTest {
                 }.getOrDefault(false)
             }
         }.onFailure { failure ->
-            captureScreen(outDir, "studio-no-cue-rows.png")
+            // captureScreen sends BACK first to dismiss the keyboard, which on a
+            // screen with nothing to dismiss leaves the app and photographs the
+            // launcher. The failure diagnostic must not change what it records, so
+            // it takes a plain screenshot and writes the semantics tree, which says
+            // what was actually on the screen.
+            runCatching {
+                File(outDir, "studio-no-cue-rows-tree.txt").writeText(compose.onRoot().printToString())
+            }
+            runCatching {
+                File(outDir, "studio-no-cue-rows-db.txt").writeText(
+                    "segments in db: " + runBlocking { Graph.database.segmentDao().forRun(runId) }.size +
+                        "\nrun status: " + runBlocking { Graph.database.runDao().get(runId) }?.status
+                )
+            }
+            captureRaw(outDir, "studio-no-cue-rows.png")
             throw failure
         }
 
@@ -200,6 +216,20 @@ class StudioTest {
             shot.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         captureScreen(outDir, "studio.png")
+    }
+
+    /** A screenshot that changes nothing about the screen first. */
+    private fun captureRaw(dir: File, name: String) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        Thread.sleep(400)
+        val bitmap = runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        }.getOrNull()
+        if (bitmap == null) {
+            File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** The whole phone screen, at the size a person sees, for the design record. */
