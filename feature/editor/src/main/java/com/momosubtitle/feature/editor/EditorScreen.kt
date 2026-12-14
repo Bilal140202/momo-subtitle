@@ -269,17 +269,25 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    // On a 320dp phone this column is about 83dp wide. "Subtitle"
+                    // fits on one line and "Studio" is ellipsised away, so at that
+                    // width the name takes two lines instead of losing half of
+                    // itself. The subtitle is dropped there: it shares the column,
+                    // so removing it buys the title no horizontal room, and the cue
+                    // rows below already say how many captions there are.
+                    maxLines = if (narrowHeader) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    if (ordered.size == 1) "1 caption, edit it as it plays"
-                    else "${ordered.size} captions, edit them as they play",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = Slate500,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!narrowHeader) {
+                    Text(
+                        if (ordered.size == 1) "1 caption, edit it as it plays"
+                        else "${ordered.size} captions, edit them as they play",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = Slate500,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             if (narrowHeader) {
                 // 40dp buttons, not the default 48: at 320dp the three of them plus
