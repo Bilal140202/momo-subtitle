@@ -313,28 +313,33 @@ def capture_store_flow():
 
     try:
         demo_mode_on()
-        # The share grant is transient, so the app copies the file into its own
-        # storage before it starts. The file is pushed into the app's own
-        # external files directory rather than Download: a file:// URI into
-        # Download is a path the app cannot open under scoped storage without a
-        # media permission, and the import would fail on the copy.
-        shared = "/sdcard/Android/data/com.momosubtitle.app/files/poem-reading.mp4"
-        adb("push", clip, shared)
-        adb("shell", "pm", "grant", "com.momosubtitle.app",
-            "android.permission.POST_NOTIFICATIONS")
+        # adb cannot write into the app's own external files directory on this
+        # image, so a push there left the import screen with no file at all: the
+        # labels showed the empty "Choose audio or video" state. The clip goes to
+        # Download, the media store gives it a content URI, and the app is handed
+        # that URI with a read grant - the same shape a real share delivers.
+        adb("push", clip, "/sdcard/Download/poem-reading.mp4")
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+            "-d", "file:///sdcard/Download/poem-reading.mp4")
+        time.sleep(3)
+        log("clip on device: " + adb("shell", "ls", "-l",
+            "/sdcard/Download/poem-reading.mp4").stdout.strip())
+        rows = adb("shell", "content", "query", "--uri", "content://media/external/video/media",
+                   "--projection", "_id:_data", "--where",
+                   "_data LIKE '%poem-reading.mp4'").stdout
+        log("media store: " + re.sub(r"\s+", " ", rows).strip())
+        found = re.search(r"_id=(\d+)", rows)
+        shared = ("content://media/external/video/media/" + found.group(1)) if found \
+            else "file:///sdcard/Download/poem-reading.mp4"
+        log("handing the app: " + shared)
+        for permission in ("android.permission.POST_NOTIFICATIONS",
+                           "android.permission.READ_MEDIA_VIDEO"):
+            adb("shell", "pm", "grant", "com.momosubtitle.app", permission)
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
-        # Open with, not Share: the SEND extra goes through a Bundle cast the
-        # platform logs a ClassCastException for, while a VIEW intent carries the
-        # URI as the intent's own data and the app reads it the same way.
         adb("shell", "am", "start", "-a", "android.intent.action.VIEW",
-            "-t", "video/mp4", "-d", "file://" + shared,
+            "-t", "video/mp4", "-d", shared, "--grant-read-uri-permission",
             "-n", "com.momosubtitle.app/.MainActivity")
 
-        # The import screen copies the file into the app's own storage and then
-        # starts by itself. The first version of this loop dumped the screen 0.3 s
-        # after the launch, found the import screen with the copy still in flight
-        # and called that a failure, so give the copy time and then start the run
-        # the way a person would if the app has not.
         time.sleep(25)
         deadline = time.time() + 20 * 60
         done = False
@@ -348,7 +353,7 @@ def capture_store_flow():
             shown = labels(xml)
             if shown != last_labels:
                 last_labels = shown
-                log("on screen: " + " | ".join(shown[:14]))
+                log("on screen: " + " | ".join(shown))
             if not nudged:
                 # Either the app starts by itself or it is waiting for a tap: a
                 # model it thinks is missing, or a file it has not started on.
