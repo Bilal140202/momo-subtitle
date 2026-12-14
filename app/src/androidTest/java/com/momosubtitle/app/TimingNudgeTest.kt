@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -140,6 +141,9 @@ class TimingNudgeTest {
         }
 
         val before = secondLine()
+        // A disabled nudge button swallows the tap and the failure then looks
+        // like the feature not working, so say which one it is.
+        compose.onNodeWithTag("nudge-later").assertIsEnabled()
         compose.onNodeWithTag("nudge-later").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs != before.startMs }
         val afterOne = secondLine()

@@ -649,8 +649,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         .fillMaxWidth()
                         .testTag("cue-row")
                         .clickable {
+                            // Tapping a line points the editor at that line, not
+                            // at whatever happens to be under the playhead a
+                            // moment later. The seek moves the video; the pin
+                            // keeps the field, the nudge buttons and Delete on
+                            // the line the person actually touched.
+                            pinned = segment
                             exoPlayer.seekTo(segment.startMs)
-                            pinned = null
                         }
                 ) {
                     Row(Modifier.fillMaxWidth().padding(Spacing.md)) {
