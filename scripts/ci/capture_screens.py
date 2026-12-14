@@ -344,12 +344,12 @@ def capture_store_flow():
         # labels showed the empty "Choose audio or video" state. The clip goes to
         # Download, the media store gives it a content URI, and the app is handed
         # that URI with a read grant - the same shape a real share delivers.
-        adb("push", clip, "/sdcard/Download/poem-reading.mp4")
+        adb("push", clip, "/sdcard/Download/joan-avoids-a-cold.mp4")
         adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-            "-d", "file:///sdcard/Download/poem-reading.mp4")
+            "-d", "file:///sdcard/Download/joan-avoids-a-cold.mp4")
         time.sleep(3)
         log("clip on device: " + adb("shell", "ls", "-l",
-            "/sdcard/Download/poem-reading.mp4").stdout.strip())
+            "/sdcard/Download/joan-avoids-a-cold.mp4").stdout.strip())
         # The query goes through the shell, which splits a --where clause with
         # quotes in it, so ask for every video row and pick the clip here.
         def clip_row():
@@ -357,7 +357,7 @@ def capture_store_flow():
                        "content://media/external/video/media",
                        "--projection", "_id:_data").stdout
             for line in rows.splitlines():
-                if "poem-reading.mp4" in line:
+                if "joan-avoids-a-cold.mp4" in line:
                     found = re.search(r"_id=(\d+)", line)
                     if found:
                         log("media store row: " + line.strip())
@@ -370,7 +370,7 @@ def capture_store_flow():
         if row is None:
             adb("shell", "am", "broadcast", "-a",
                 "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-                "-d", "file:///sdcard/Download/poem-reading.mp4")
+                "-d", "file:///sdcard/Download/joan-avoids-a-cold.mp4")
             time.sleep(5)
             row = clip_row()
         if row is not None:
@@ -379,7 +379,7 @@ def capture_store_flow():
             # The media store has no row for it, and the app cannot read a path in
             # Download under scoped storage. Its own external media directory is
             # readable by the app with no permission, and adb can write there.
-            shared = "/sdcard/Android/media/com.momosubtitle.app/poem-reading.mp4"
+            shared = "/sdcard/Android/media/com.momosubtitle.app/joan-avoids-a-cold.mp4"
             adb("shell", "mkdir", "-p", "/sdcard/Android/media/com.momosubtitle.app")
             adb("push", clip, shared)
             shared = "file://" + shared
