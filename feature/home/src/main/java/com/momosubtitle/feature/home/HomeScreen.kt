@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.TimeFormat
 import com.momosubtitle.core.common.job.RunStatus
@@ -302,8 +303,6 @@ private fun ProjectCard(
                 )
                 Spacer(Modifier.height(6.dp))
                 StatusTag(run)
-            }
-                }
             }
         }
     }

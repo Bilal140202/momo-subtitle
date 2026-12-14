@@ -257,13 +257,16 @@ def dump_screen(name):
 def capture_store_flow():
     """The states the Play listing promises, photographed from the real app.
 
-    Runs after the instrumented suite, because that is what leaves a finished run
-    with captions in the database. Every frame here is the shipped app drawing
-    itself: Home with the project, the finished run, the studio with the captions
-    on the video, the export screen, the export running with its percentage and
-    time left, the notification while the app is in the background, and the
-    finished screen. Best effort and logged: a step that cannot be driven leaves
-    its reason in store-flow.log instead of a gap that looks like a pass.
+    The walk imports the clip the way a person does - the file shared into the
+    app - so every frame comes from a run the app started itself: English speech
+    in, English captions out. CI empties the database and writes the caption
+    setting (StoreSetupTest) before this runs, so the library holds exactly one
+    project and it is the one on screen.
+
+    Home is the last frame on purpose: the project exists only after the import,
+    and the frames before it come from the run screen the import lands on. Best
+    effort and logged: a step that cannot be driven leaves its reason in
+    store-flow.log instead of a gap that looks like a pass.
     """
     log_path = os.path.join(OUT, "store-flow.log")
     steps = []
@@ -278,11 +281,10 @@ def capture_store_flow():
         log(f"{'ok  ' if ok else 'FAIL'} {name}{(' - ' + detail) if detail else ''}")
         return ok
 
-    try:
-        demo_mode_on()
-        # The library was emptied and one real run was made before this step, so
-        # the app holds exactly one project: English speech, transcribed by the
-        # app itself (StoreRunTest), so the captions read as English. That is the Home frame, and the walk below opens it.
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    clip = os.path.join(repo, "app", "src", "androidTest", "assets", "english-speech.mp4")
+
+    def shoot_home():
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(8)
@@ -290,32 +292,38 @@ def capture_store_flow():
         dump_screen("05-home")
         step("home", True)
 
-        # The row is found by the project's own name: first_clickable_below picked
-        # the Home pill in the bottom bar on the last run, which is why the walk
-        # tapped the nav bar and stopped.
-        home = ui_xml()
-        point = centre_of_text_containing(home, "poem-reading")
-        if point is None:
-            point = first_clickable_below(home, top_fraction=0.25, bottom_fraction=0.80)
-            step("open project", point is not None, "fell back to the first row")
-        else:
-            step("open project", True, "by the project name")
-        if point is None:
+    try:
+        demo_mode_on()
+        # The share grant is transient, so the app copies the file into its own
+        # storage before it starts: the walk hands it a file:// URI in Download.
+        adb("push", clip, "/sdcard/Download/poem-reading.mp4")
+        adb("shell", "pm", "grant", "com.momosubtitle.app",
+            "android.permission.POST_NOTIFICATIONS")
+        adb("shell", "am", "force-stop", "com.momosubtitle.app")
+        adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4",
+            "--eu", "android.intent.extra.STREAM", "file:///sdcard/Download/poem-reading.mp4",
+            "-n", "com.momosubtitle.app/.MainActivity")
+
+        # The import screen copies the file and starts the run by itself; the run
+        # screen shows its export action only once the transcript is done.
+        deadline = time.time() + 16 * 60
+        done = False
+        while time.time() < deadline:
+            xml = ui_xml()
+            if centre_of(xml, "Export a video with captions") is not None:
+                done = True
+                break
+            if centre_of(xml, "Choose audio or video") is not None:
+                step("import", False, "the share import never left the import screen")
+                return
+            time.sleep(10)
+        step("import and run", done, "the app transcribed the shared clip itself")
+        if not done:
             return
-        adb("shell", "input", "tap", str(point[0]), str(point[1]))
-        time.sleep(7)
+        time.sleep(3)
         screencap("06-run-finished.png")
-        step("finished run", True, f"tapped the first project at {point}")
-
-        if not tap_label("Open studio"):
-            step("open studio", False, "no Open studio action on the run screen")
-            return
-        time.sleep(7)
-        screencap("07-studio-with-captions.png")
-        step("studio", True)
-
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        time.sleep(4)
+        dump_screen("06-run")
+        step("finished run", True)
 
         if not tap_label("Export a video with captions"):
             step("export screen", False, "no export action on the run screen")
@@ -328,8 +336,8 @@ def capture_store_flow():
             step("start export", False, "no start action on the export screen")
             return
         # The export goes through the system save dialog, and nothing starts until
-        # SAVE is tapped: the first attempt photographed that dialog and called it
-        # the running export.
+        # SAVE is tapped: an earlier attempt photographed that dialog and called
+        # it the running export.
         if tap_label("SAVE", attempts=6):
             step("save dialog", True)
         else:
@@ -366,10 +374,15 @@ def capture_store_flow():
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(6)
         screencap("11-export-finished.png")
-        step("finished screen", finished, "waited for the notification to finish")
-        demo_mode_off()
+        step("finished export", finished, "waited for the notification to finish")
     except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
         log(f"store flow stopped: {exc}")
+    finally:
+        try:
+            shoot_home()
+        except Exception as exc:  # noqa: BLE001
+            log(f"home frame stopped: {exc}")
+        demo_mode_off()
 
 
 def main():
