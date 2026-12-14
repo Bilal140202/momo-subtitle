@@ -156,7 +156,7 @@ class ExportBackgroundTest {
 
         // Fire the Play action the finished notification actually carries.
         val done = notificationManager().activeNotifications
-            .firstOrNull { it.id == 43 }
+            .firstOrNull { it.id == NotificationIds.EXPORT_DONE }
         var playOpened = false
         var chooserExcerpt = ""
         var playbackRoute = "none"
