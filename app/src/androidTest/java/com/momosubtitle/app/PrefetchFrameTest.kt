@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.ui.MomoSubtitleTheme
@@ -83,9 +84,16 @@ class PrefetchFrameTest : ComposeTestBase() {
                 else it.failed("no looper on the test thread, which is what makes the prefetcher throw")
             },
             ProofLegs.Leg("a lazy list grows under a driven clock").also {
-                val found = runCatching { compose.onNodeWithTag("row-39").assertExists() }.isSuccess
-                if (found) it.passed("the list recomposed to 40 rows across six driven frames")
-                else it.failed("the fortieth row never appeared")
+                // The last row is off screen: a LazyColumn only composes what is
+                // visible, so it has to be scrolled to before it exists. Asserting
+                // it without scrolling failed the first version of this test.
+                val scrolled = runCatching {
+                    compose.onNodeWithTag("list").performScrollToIndex(39)
+                    compose.waitForIdle()
+                    compose.onNodeWithTag("row-39").assertExists()
+                }
+                if (scrolled.isSuccess) it.passed("the list took 40 rows and scrolled to the last one")
+                else it.failed("the list did not take the new rows: ${scrolled.exceptionOrNull()?.message}")
             }
         )
         try {
