@@ -86,6 +86,11 @@ No storage, camera, microphone or location permission is requested.
   The frames in the design record are 320x640 captures from the small test
   emulator: they are evidence that the screens work, not store art, and they must
   not be scaled up into the listing.
+- The capture pass for the listing uses the frame workflow with
+  `profile=pixel_2`, which produces 1080x1920 (9:16) frames, inside Play's
+  320 to 3840 px bounds and the 9:16 portrait shape its guidance asks for.
+  Pixel 5 gives 1080x2340 (9:19.5), which fits the pixel bounds but is not 9:16,
+  so it is not used for store art.
 
 ## Content rating
 
