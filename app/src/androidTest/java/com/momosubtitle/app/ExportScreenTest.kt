@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -141,6 +142,16 @@ class ExportScreenTest {
         compose.waitUntil(timeoutMillis = 120_000) {
             compose.onAllNodesWithText("Saved", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        // The done screen fills in the file's own frame and size from disk after
+        // it appears, so shooting the moment the text lands catches an empty
+        // tile. Wait for the thumbnail the way a person would see it arrive.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithContentDescription("First frame of the exported file")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        Thread.sleep(600)
         capture(outDir, "export-done.png")
         assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
         File(outDir, "export-result.txt").writeText(
