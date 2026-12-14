@@ -45,7 +45,7 @@ class SmallScreenTest {
     private val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
 
     private fun clipOnDisk(): File {
-        val clip = File(target.filesDir, "Narrow Phone.mp4")
+        val clip = File(target.filesDir, "Holiday cut final v3.mp4")
         if (clip.length() < 10_000) {
             instrumentation.context.assets.open("demo-scam-call.mp4").use { source ->
                 clip.outputStream().use { sink -> source.copyTo(sink) }
@@ -60,9 +60,9 @@ class SmallScreenTest {
         Graph.database.projectDao().insert(
             ProjectEntity(
                 id = id,
-                name = "Narrow Phone.mp4",
+                name = "Holiday cut final v3.mp4",
                 mediaUri = Uri.fromFile(clip).toString(),
-                mediaName = "Narrow Phone.mp4",
+                mediaName = "Holiday cut final v3.mp4",
                 durationSec = 30.0,
                 createdAt = stamp
             )
