@@ -77,8 +77,13 @@ android {
 
     buildTypes {
         release {
-            // R8 stays disabled for Milestone 0.1 (see docs/RELEASE_CHECKLIST.md before enabling).
-            isMinifyEnabled = false
+            // R8 with resource shrinking. It was off since Milestone 0.1, which left
+            // every unused class and resource in the download. The keep rules in
+            // proguard-rules.pro cover the JNI entry point by exact name; the emulator
+            // legs are what prove the shrink did not break transcription or
+            // translation at runtime.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (momoKeystoreProps.isNotEmpty()) {
                 signingConfigs.getByName("momo")
@@ -118,6 +123,14 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // Compress the native libraries inside the APK instead of storing them
+            // raw and page-aligned. They are 36.2 MB of the 49.7 MB download and
+            // about 13.9 MB compressed; the cost is that they are extracted once at
+            // install instead of mapped from the APK. For a 50 MB app that trade is
+            // the right way round: the download is what every user pays for.
+            useLegacyPackaging = true
         }
     }
 }
