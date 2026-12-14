@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.job.RunStatus
 import com.momosubtitle.feature.imports.SubtitleImport
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -97,7 +98,7 @@ class SubtitleImportTest {
         assertEquals(
             "nothing was written",
             0,
-            runBlocking { Graph.database.projectDao().observeAll() }.value?.size ?: 0
+            runBlocking { Graph.database.projectDao().observeAll().first() }.size
         )
     }
 }
