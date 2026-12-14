@@ -295,13 +295,17 @@ def capture_store_flow():
     try:
         demo_mode_on()
         # The share grant is transient, so the app copies the file into its own
-        # storage before it starts: the walk hands it a file:// URI in Download.
-        adb("push", clip, "/sdcard/Download/poem-reading.mp4")
+        # storage before it starts. The file is pushed into the app's own
+        # external files directory rather than Download: a file:// URI into
+        # Download is a path the app cannot open under scoped storage without a
+        # media permission, and the import would fail on the copy.
+        shared = "/sdcard/Android/data/com.momosubtitle.app/files/poem-reading.mp4"
+        adb("push", clip, shared)
         adb("shell", "pm", "grant", "com.momosubtitle.app",
             "android.permission.POST_NOTIFICATIONS")
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
         adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4",
-            "--eu", "android.intent.extra.STREAM", "file:///sdcard/Download/poem-reading.mp4",
+            "--eu", "android.intent.extra.STREAM", "file://" + shared,
             "-n", "com.momosubtitle.app/.MainActivity")
 
         # The import screen copies the file and starts the run by itself; the run
