@@ -18,6 +18,7 @@ import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.database.ProjectEntity
 import com.momosubtitle.core.database.SegmentEntity
 import com.momosubtitle.core.database.TranscriptionRunEntity
+import com.momosubtitle.core.translation.Translation
 import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.editor.EditHistory
 import com.momosubtitle.feature.editor.EditorScreen
@@ -124,14 +125,14 @@ class StudioTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = captionWaitMs()) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
             }.getOrDefault(false)
         }
 
         // The caption is drawn over the video by the export's own renderer.
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = captionWaitMs()) {
             runCatching {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -212,4 +213,16 @@ class StudioTest {
         }
         File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    /**
+     * How long a run's captions take to reach the editor depends on the engine
+     * the phone picked, and the engines differ by minutes, not seconds. A single
+     * 30-second wait tuned on ML Kit fails on the two slower ones for a reason the
+     * app does not own.
+     */
+    private fun captionWaitMs(): Long = when (Translation.engineName(target)) {
+        "mlkit" -> 30_000L
+        "opus-mt" -> 120_000L
+        else -> 240_000L
+    }
+
 }
