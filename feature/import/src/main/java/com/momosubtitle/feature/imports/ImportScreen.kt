@@ -97,6 +97,7 @@ fun ImportScreen(
         mutableStateOf(settings?.activeModelId ?: "base-q5_1")
     }
     var error by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var starting by remember { mutableStateOf(false) }
     var preparing by remember { mutableStateOf(false) }
     var autoStart by remember { mutableStateOf(false) }
@@ -107,10 +108,22 @@ fun ImportScreen(
     // The caption language is a setting now. An older build stored a mode rather
     // than a language, so "transcribe" still means "keep the spoken language".
     LaunchedEffect(Unit) {
-        target = when {
+        val saved = when {
             settings?.defaultMode == "transcribe" -> CaptionLanguages.NONE
             !settings?.captionLanguage.isNullOrBlank() -> settings!!.captionLanguage
             else -> "en"
+        }
+        // The caption language is a saved setting, so it can come back on a phone
+        // that cannot produce it: a different phone, or this one after Play
+        // services went away, or a language whose offline model was never
+        // published. Say so at the top and fall back to keeping the spoken line,
+        // instead of transcribing for twenty minutes and finding out at the end.
+        val reason = Translation.unsupportedReason(context, null, saved)
+        if (reason != null) {
+            target = CaptionLanguages.NONE
+            notice = "${CaptionLanguages.label(saved)} captions are not available on this phone. $reason"
+        } else {
+            target = saved
         }
     }
 
@@ -416,6 +429,17 @@ fun ImportScreen(
             }
         }
 
+        // What the picker may offer: the languages this phone's engine can produce,
+        // narrowed to the ones it can produce from the language being spoken. A
+        // phone without Play services runs the offline translator and still has no
+        // model for every pair, so the engine list alone is not enough.
+        val spokenSource = if (language == CaptionLanguages.AUTO) null else language
+        val offeredTargets = remember(spokenSource, settings) {
+            Translation.supportedTargets(context).filter {
+                Translation.unsupportedReason(context, spokenSource, it.code) == null
+            }
+        }
+
         // Say what the language costs before it starts. Google's translator
         // brings its own models; the offline one downloads this direction once,
         // and a silent download on someone's data plan is how an app gets
@@ -437,30 +461,38 @@ fun ImportScreen(
             )
         }
 
+        notice?.let { message ->
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.xl, vertical = Spacing.xs)
+                    .testTag("caption-language-unavailable")
+            )
+        }
+
         OptionGroup("Caption language") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                Translation.supportedTargets(context).forEach { lang ->
+                offeredTargets.forEach { lang ->
                     FilterChip(
                         selected = target == lang.code,
-                        onClick = { target = lang.code },
+                        onClick = { target = lang.code; notice = null },
                         shape = MaterialTheme.shapes.small,
                         label = { Text(lang.label) }
                     )
                 }
             }
             GroupNote(
-                if (!CaptionLanguages.needsTranslation(target)) {
-                    "Captions stay in the language being spoken. Nothing is translated."
-                } else if (Translation.supportedTargets(context).none { it.code == target }) {
-                    Translation.NO_OPUS_MESSAGE
-                } else if (CaptionLanguages.needsTranslation(target)) {
-                    "Every caption is written in this language. The first use of a language downloads " +
-                        "its on-device model, about 30 MB."
-                } else {
-                    "Captions stay in the language being spoken. Nothing is translated."
+                when {
+                    !CaptionLanguages.needsTranslation(target) ->
+                        "Captions stay in the language being spoken. Nothing is translated."
+                    else -> Translation.unsupportedReason(context, spokenSource, target)
+                        ?: ("Every caption is written in this language. The first use of a language " +
+                            "downloads its on-device model, about 30 MB.")
                 }
             )
         }

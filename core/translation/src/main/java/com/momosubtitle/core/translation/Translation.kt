@@ -243,6 +243,30 @@ object Translation {
         Engine.OPUS -> TranslationModels.captionLanguages()
         Engine.NONE -> CaptionLanguages.targets.filter { it.code == CaptionLanguages.NONE }
     }
+
+    /**
+     * Why this phone cannot produce [target] captions for [source], or null when
+     * it can.
+     *
+     * The engine alone is not the whole answer: a phone without Play services can
+     * run the offline translator and still have no model for a particular pair,
+     * which is the Korean case. Without this the picker offers a language that
+     * works on someone else's phone, the video is transcribed for twenty minutes,
+     * and the captions come out in the spoken language. [source] null means the
+     * spoken language is not known yet (auto detect), so the probe takes the
+     * English end of the route, which every direction has to reach.
+     */
+    fun unsupportedReason(context: Context, source: String?, target: String?): String? {
+        if (target.isNullOrBlank() || target == CaptionLanguages.NONE) return null
+        if (source != null && source == target) return null
+        return when (choice(context, source, target)) {
+            Engine.MLKIT -> null
+            Engine.OPUS -> runCatching { TranslationModels.route(source ?: "en", target) }
+                .exceptionOrNull()
+                ?.let { it.message ?: "This phone cannot translate into ${CaptionLanguages.label(target)} yet." }
+            Engine.NONE -> NO_OPUS_MESSAGE
+        }
+    }
 }
 
 /** How much memory the phone has, for the engine choice above. */
