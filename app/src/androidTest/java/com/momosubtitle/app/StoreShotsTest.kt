@@ -68,6 +68,15 @@ class StoreShotsTest {
         Demo("store-word", "demo-word-play.mp4", "Word Play.mp4", 30.0)
     )
 
+    /**
+     * Every capture test starts from an empty database. These classes share one
+     * app install per run, so without this the home frame carries whatever the
+     * previous test seeded, and the frame stops being the library we chose.
+     */
+    private fun startFromEmptyDatabase() = runBlocking {
+        Graph.database.clearAllTables()
+    }
+
     private fun clipOnDisk(demo: Demo): File {
         val clip = File(target.filesDir, demo.title)
         if (clip.length() < 10_000) {
@@ -113,6 +122,7 @@ class StoreShotsTest {
 
     @Test
     fun theHomeScreenIsCapturedWithARealLibrary() {
+        startFromEmptyDatabase()
         demos.forEach { seed(it, clipOnDisk(it)) }
 
         hideNavigationBars(compose.activity)
@@ -156,6 +166,7 @@ class StoreShotsTest {
      */
     @Test
     fun theStudioScreenIsCapturedPlaying() {
+        startFromEmptyDatabase()
         val demo = Demo("store-studio", "demo-scam-call.mp4", "Scam Call.mp4", 30.0)
         seed(demo, clipOnDisk(demo))
         val runId = "${demo.id}-run"
@@ -208,9 +219,11 @@ class StoreShotsTest {
         // eyeballed: the box ratio against the ratio read from the file itself.
         assertPreviewMatchesFile(demo.title, expected = 720f / 1280f)
 
-        // The player is already running when the screen opens here, so a press
-        // would pause it. Wait until the playhead has actually left zero, then
-        // assert it: a frame at zero is a frame of the player's background.
+        // Playback does not advance in this test host, so waiting for it to run
+        // on its own waits forever. Tapping a caption seeks the player to that
+        // line, which puts the playhead at a real position on real footage and
+        // shows that line's caption over it.
+        compose.onAllNodesWithTag("cue-row")[1].performClick()
         compose.waitUntil(timeoutMillis = 25_000) {
             runCatching { playheadText() != "0:00" }.getOrDefault(false)
         }
@@ -230,6 +243,7 @@ class StoreShotsTest {
      */
     @Test
     fun thePreviewTakesALandscapeVideoShape() {
+        startFromEmptyDatabase()
         val demo = Demo("store-landscape", "sample.mp4", "Landscape Clip.mp4", 4.0)
         seed(demo, clipOnDisk(demo))
         val runId = "${demo.id}-run"
