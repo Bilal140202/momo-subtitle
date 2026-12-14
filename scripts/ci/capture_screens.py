@@ -186,6 +186,48 @@ def first_clickable_below(xml, top_fraction=0.25):
     return None
 
 
+def demo_mode(command, **values):
+    """A clean status bar for a store frame: fixed clock, full battery, no icons.
+
+    A screenshot that sells the app should not show 1:24, 12% battery or a stray
+    badge. SystemUI demo mode is the supported way to draw that, and it is exited
+    again when the walk is done.
+    """
+    args = ["shell", "am", "broadcast", "-a", "com.android.systemui.demo",
+            "-e", "command", command]
+    for key, value in values.items():
+        args += ["-e", key, str(value)]
+    adb(*args)
+
+
+def demo_mode_on():
+    adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
+    demo_mode("enter")
+    demo_mode("clock", hhmm="1130")
+    demo_mode("battery", level="100", plugged="false")
+    demo_mode("network", wifi="show", level="4")
+    demo_mode("notifications", visible="false")
+
+
+def demo_mode_off():
+    demo_mode("exit")
+
+
+def centre_of_text_containing(xml, needle):
+    """Centre of the node whose text contains this fragment."""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+    for node in root.iter("node"):
+        if needle.lower() in (node.get("text") or "").lower():
+            match = BOUNDS.match(node.get("bounds") or "")
+            if match:
+                x1, y1, x2, y2 = (int(value) for value in match.groups())
+                return ((x1 + x2) // 2, (y1 + y2) // 2)
+    return None
+
+
 def capture_store_flow():
     """The states the Play listing promises, photographed from the real app.
 
@@ -211,13 +253,23 @@ def capture_store_flow():
         return ok
 
     try:
+        demo_mode_on()
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(8)
         screencap("05-home-with-project.png")
         step("home", True)
 
-        point = first_clickable_below(ui_xml())
+        # The real Japanese clip from the translation test, not the seeded project
+        # the studio test leaves behind: a store frame has to show a sentence that
+        # is actually a sentence, in both languages.
+        home = ui_xml()
+        point = centre_of_text_containing(home, "japanese-speech")
+        if point is None:
+            point = first_clickable_below(home)
+            step("real clip project", False, "no japanese-speech row; using the first project")
+        else:
+            step("real clip project", True)
         if point is None:
             step("open project", False, "no project row on Home; the suite left nothing to open")
             return
@@ -254,6 +306,7 @@ def capture_store_flow():
 
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(3)
+        demo_mode("notifications", visible="true")
         adb("shell", "cmd", "statusbar", "expand-notifications")
         time.sleep(2)
         screencap("10-export-notification.png")
@@ -275,6 +328,7 @@ def capture_store_flow():
         time.sleep(6)
         screencap("11-export-finished.png")
         step("finished screen", finished, "waited for the notification to finish")
+        demo_mode_off()
     except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
         log(f"store flow stopped: {exc}")
 

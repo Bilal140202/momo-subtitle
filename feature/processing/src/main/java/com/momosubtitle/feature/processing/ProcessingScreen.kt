@@ -213,7 +213,7 @@ fun ProcessingScreen(
                 StageStepper(progress.phase, status)
                 Spacer(Modifier.height(Spacing.sm))
                 Text(
-                    stageDetail(progress, r.stage, r.mode),
+                    stageDetail(progress, r.stage, r.mode, r.status),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -469,15 +469,23 @@ private fun StageStepper(phase: RunProgress.Phase, status: RunStatus?) {
  * pipeline's words for what it is doing; the line says the same thing in a
  * person's words, and the identifiers stay in the logs.
  */
-private fun stageDetail(progress: RunProgress, stage: String, mode: String): String =
+private fun stageDetail(
+    progress: RunProgress,
+    stage: String,
+    mode: String,
+    status: String
+): String =
     when {
+        // A finished run said "Part 1 of 1 - translating" under a 100% Complete
+        // chip, because the chunk count is still true after the work stops. The
+        // finished state comes first now, so the screen cannot contradict itself.
+        status == RunStatus.DONE.name || progress.phase == RunProgress.Phase.FINISHED -> "Done"
         progress.phase == RunProgress.Phase.TRANSLATING && progress.linesTotal > 0 ->
             "Translating line ${progress.linesDone} of ${progress.linesTotal}"
         progress.phase == RunProgress.Phase.TRANSLATING -> stage
         progress.hasChunks -> "Part ${progress.done} of ${progress.total} · ${doingWord(mode)}"
         progress.phase == RunProgress.Phase.EXTRACTING -> "Pulling the audio out"
         progress.phase == RunProgress.Phase.FINISHING -> "Putting the captions in order"
-        progress.phase == RunProgress.Phase.FINISHED -> "Done"
         else -> "Getting ready"
     }
 
