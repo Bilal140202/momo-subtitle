@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -234,8 +236,19 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
+        // The header must never grow taller than one line of text. On a 320dp-wide
+        // screen the three actions leave the title column about 80dp, and an
+        // unconstrained Text wraps one character per line there: the header became
+        // 1200px tall on a 1280px screen and starved the player, the editing card
+        // and the cue list of every pixel below it (studio-no-cue-rows.png, and the
+        // tree that shows the list at t=1280, b=1280). Single-line, ellipsised
+        // titles plus a height cap mean a long label can never take the captions'
+        // room again.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 72.dp)
+                .padding(vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -246,13 +259,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     "Subtitle Studio",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     if (ordered.size == 1) "1 caption, edit it as it plays"
                     else "${ordered.size} captions, edit them as they play",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = Slate500
+                    color = Slate500,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             TextButton(
