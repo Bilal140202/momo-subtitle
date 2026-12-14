@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -158,6 +159,13 @@ class TimingNudgeTest {
         // action works, then something is over the button rather than the
         // button being broken - and that is a fact worth knowing instead of
         // another guess.
+        // Shoot the card first: if the controls are below the fold of the
+        // scrolling area, the frame says so and so does the touch.
+        Thread.sleep(500)
+        capture("studio-before-nudge.png")
+
+        compose.onNodeWithTag("nudge-later").performScrollTo()
+        Thread.sleep(400)
         compose.onNodeWithTag("nudge-later").performClick()
         Thread.sleep(1_500)
         dump("touch")
