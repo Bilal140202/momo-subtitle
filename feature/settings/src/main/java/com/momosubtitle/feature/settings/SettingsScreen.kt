@@ -350,9 +350,60 @@ fun SettingsScreen() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        SettingsGroup("Privacy") {
+            Text(
+                "Momo has no account and no server. Your videos, audio, captions and projects stay in this phone's storage and are never uploaded. There is no analytics, no crash reporting and no advertising.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(Spacing.sm))
             Text(
-                "Engine: whisper.cpp (MIT). Models: Whisper weights (MIT). See LICENSE for third-party notices.",
+                "The internet is used for one thing: downloading the speech and translation models the first time you need them. Those downloads come from the model hosts, which see the request the same way any download does. After that Momo works offline.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "If your phone has Google Play services, the first translation attempt uses Google ML Kit on the device. Nothing is sent to Google for it, but the ML Kit library is Google's software and covered by Google's ML Kit terms.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "Permissions Momo asks for: notifications, so an export or a transcription can show its progress while you are in another app. Files are read only when you pick one.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        SettingsGroup("Licences") {
+            Text(
+                "Momo is built on other people's work, under these licences:",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            listOf(
+                "whisper.cpp — MIT",
+                "OpenAI Whisper model weights — MIT",
+                "ONNX Runtime — MIT",
+                "M2M100 (facebook/m2m100_418M) — MIT",
+                "OPUS-MT (Helsinki-NLP) — Apache 2.0",
+                "AndroidX Media3 — Apache 2.0",
+                "Google ML Kit — Google's ML Kit terms"
+            ).forEach { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(2.dp))
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "The full texts ship with the app in its open source repository, and the fonts inside the app are used under the SIL Open Font License.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
