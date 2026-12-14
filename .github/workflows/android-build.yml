@@ -5,7 +5,13 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      only-class:
+        description: 'Diagnosis only. Run one instrumented test class instead of the whole UI suite. Leave empty for the real gate.'
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -157,6 +163,8 @@ jobs:
 
       - name: Install, launch and watch for a crash
         timeout-minutes: 45
+        env:
+          ONLY_CLASS: ${{ inputs.only-class }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -189,11 +197,15 @@ jobs:
             adb shell settings put secure ui_night_mode 2
             adb install -r $(ls apk/app-universal-debug.apk 2>/dev/null | head -1)
             adb install -r $(ls apk/*androidTest*.apk 2>/dev/null | head -1)
-            adb shell am instrument -w -r -e notClass com.momosubtitle.app.TranslationTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             adb shell am force-stop com.momosubtitle.app
             if [ "${{ matrix.translation }}" = "true" ]; then adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee translation-instrument.log; else echo "no translation engine on this image; UI suite only" > translation-instrument.log; fi
             mkdir -p artifacts/burnin
-            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png home-thumb.png home-fallback.png translation.srt translation-segments.txt translation-english-sample.txt studio-tree.txt studio-db.txt editor-export.png studio-no-cue-rows.png studio-no-cue-rows-tree.txt studio-no-cue-rows-db.txt progress-hindi-live.png progress-hindi-cold.png progress-hindi-cold.txt export-before.png export-running-1.png export-running-2.png export-done.png background-home.png background-task-removed.png notification-done.png notification-running.png play-opened.png video-playing.png settings-light.png settings-dark.png settings-light-language.png settings-dark-language.png settings-light-privacy.png settings-dark-privacy.png settings-light-licences.png settings-dark-licences.png settings-dark-internet.png progress-hindi-live.txt bilingual-ko-off.png bilingual-ko-off.png-list bilingual-ko-off.txt bilingual-ko-on.png bilingual-ko-on.png-list bilingual-ko-on.txt bilingual-ja-off.png bilingual-ja-off.png-list bilingual-ja-off.txt bilingual-ja-on.png bilingual-ja-on.png-list bilingual-ja-on.txt; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/$f || echo "could not pull $f"; done
+            # A file that is not on the device must not arrive as a file: the redirect
+            # used to turn the "No such file" text into a .png, so a missing frame
+            # looked like a captured one. Pull to a scratch path, keep it only when it
+            # has content and is not the cat error, and list what was missing.
+            for f in burned.mp4 frame-early.png frame-late.png sample.mp4 studio.png studio-edit.png import.png processing.png home-thumb.png home-fallback.png translation.srt translation-segments.txt translation-english-sample.txt studio-tree.txt studio-db.txt editor-export.png studio-no-cue-rows.png studio-no-cue-rows-tree.txt studio-no-cue-rows-db.txt progress-hindi-live.png progress-hindi-cold.png progress-hindi-cold.txt export-before.png export-running-1.png export-running-2.png export-done.png background-home.png background-task-removed.png notification-done.png notification-running.png play-opened.png video-playing.png settings-light.png settings-dark.png settings-light-language.png settings-dark-language.png settings-light-privacy.png settings-dark-privacy.png settings-light-licences.png settings-dark-licences.png settings-dark-internet.png progress-hindi-live.txt bilingual-ko-off.png bilingual-ko-off.png-list bilingual-ko-off.txt bilingual-ko-on.png bilingual-ko-on.png-list bilingual-ko-on.txt bilingual-ja-off.png bilingual-ja-off.png-list bilingual-ja-off.txt bilingual-ja-on.png bilingual-ja-on.png-list bilingual-ja-on.txt; do adb exec-out run-as com.momosubtitle.app cat files/burnin/$f > artifacts/burnin/.pull 2>/dev/null; if [ -s artifacts/burnin/.pull ] && [ "$(head -c 4 artifacts/burnin/.pull)" != "cat:" ]; then mv artifacts/burnin/.pull artifacts/burnin/$f; else rm -f artifacts/burnin/.pull; echo "$f" >> artifacts/burnin/MISSING.txt; fi; done
             # A glob that matches nothing leaves a file literally named style-*.png,
             # and the artifact upload then refuses the whole upload over the asterisk.
             rm -f 'artifacts/burnin/style-*.png'
