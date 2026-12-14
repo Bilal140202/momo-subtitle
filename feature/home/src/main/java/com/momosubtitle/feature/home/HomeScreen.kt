@@ -294,7 +294,11 @@ private fun ProjectCard(
                     title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    // Without this the name is cut at the card's edge with no
+                    // ellipsis, so "Narrow Phone.mp4" reads "Narrow" and two
+                    // files that start the same become indistinguishable.
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
                 StatusTag(run)
