@@ -162,6 +162,17 @@ class TimingNudgeTest {
         compose.onNodeWithTag("nudge-later").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs == afterOne.startMs + 100 }
 
+        // The card has to show the times the database holds, not the ones from
+        // the press before. In the first frame of this screen the header read
+        // 00:00:01,100 while the row was at 1,200, so this asserts the number
+        // rather than trusting the picture.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onAllNodesWithText("00:00:01,200", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
         Thread.sleep(600)
         capture("studio-nudge.png")
 
