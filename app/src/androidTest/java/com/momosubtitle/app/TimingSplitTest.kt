@@ -1,0 +1,172 @@
+package com.momosubtitle.app
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.momosubtitle.core.common.Graph
+import com.momosubtitle.core.database.ProjectEntity
+import com.momosubtitle.core.database.SegmentEntity
+import com.momosubtitle.core.database.TranscriptionRunEntity
+import com.momosubtitle.core.ui.MomoSubtitleTheme
+import com.momosubtitle.feature.editor.EditorScreen
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Cutting a line in two where the video is.
+ *
+ * The playhead is the only place a person knows a break belongs, so the test
+ * plays the video for a moment and pauses, which is what a person does, rather
+ * than setting a number the screen never shows. Then it checks the split landed
+ * there, that the words were shared out rather than copied, and that one Undo
+ * puts the line back the way it was.
+ */
+@RunWith(AndroidJUnit4::class)
+class TimingSplitTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val target = instrumentation.targetContext
+    private val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
+
+    private val line = "So the first thing I want to ask about is the winter launch"
+
+    @Test
+    fun aLineIsCutWhereTheVideoIsAndUndoPutsItBack() {
+        val clip = File(target.filesDir, "split-clip.mp4")
+        if (clip.length() < 10_000) {
+            instrumentation.context.assets.open("sample.mp4").use { s ->
+                clip.outputStream().use { s.copyTo(it) }
+            }
+        }
+        val db = Graph.database
+        val stamp = System.currentTimeMillis()
+        val projectId = "split-project-$stamp"
+        val runId = "split-run-$stamp"
+        runBlocking {
+            db.projectDao().insert(
+                ProjectEntity(
+                    id = projectId,
+                    name = "split-clip.mp4",
+                    mediaUri = Uri.fromFile(clip).toString(),
+                    mediaName = "split-clip.mp4",
+                    durationSec = 4.0,
+                    createdAt = stamp
+                )
+            )
+            db.runDao().insert(
+                TranscriptionRunEntity(
+                    id = runId,
+                    projectId = projectId,
+                    modelId = "base-q5_1",
+                    mode = "translate",
+                    language = "auto",
+                    chunkSeconds = 30,
+                    status = "DONE",
+                    stage = "Complete",
+                    totalChunks = 1,
+                    doneChunks = 1,
+                    detectedLanguage = "en",
+                    errorMessage = null,
+                    createdAt = stamp,
+                    updatedAt = stamp
+                )
+            )
+            db.segmentDao().insertAll(
+                listOf(
+                    SegmentEntity(
+                        runId = runId, seq = 0, startMs = 0, endMs = 3_000,
+                        englishText = line, originalText = null, sourceChunk = 0
+                    )
+                )
+            )
+        }
+
+        hideNavigationBars(compose.activity)
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    EditorScreen(runId = runId, onBack = {})
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+
+        // Play for a moment and pause: the playhead is now somewhere inside the
+        // line, which is exactly how a person decides where the cut belongs.
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(900)
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(500)
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onNodeWithTag("split-line").assertIsEnabled()
+                true
+            }.getOrDefault(false)
+        }
+        Thread.sleep(400)
+        capture("studio-split-before.png")
+
+        compose.onNodeWithTag("split-line").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runBlocking { Graph.database.segmentDao().forRun(runId) }.size == 2
+        }
+
+        val after = runBlocking { Graph.database.segmentDao().forRun(runId) }
+        val first = after[0]
+        val second = after[1]
+        assertTrue("the cut is not at the very start", first.endMs > first.startMs)
+        assertEquals("the two halves meet", first.endMs, second.startMs)
+        assertEquals("the second half ends where the line did", 3_000L, second.endMs)
+        assertEquals("the words are shared out, not copied", line, "${first.englishText} ${second.englishText}")
+        assertTrue("the first half has words", first.englishText.isNotBlank())
+        assertTrue("the second half has words", second.englishText.isNotBlank())
+
+        Thread.sleep(600)
+        capture("studio-split-after.png")
+
+        compose.onNodeWithTag("undo").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            val now = runBlocking { Graph.database.segmentDao().forRun(runId) }
+            now.size == 1
+        }
+        val restored = runBlocking { Graph.database.segmentDao().forRun(runId) }.single()
+        assertEquals("the original words come back", line, restored.englishText)
+        assertEquals("the original start comes back", 0L, restored.startMs)
+        assertEquals("the original end comes back", 3_000L, restored.endMs)
+    }
+
+    private fun capture(name: String) {
+        instrumentation.waitForIdleSync()
+        Thread.sleep(600)
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        if (bitmap == null) {
+            File(outDir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
+            return
+        }
+        File(outDir, name).outputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}

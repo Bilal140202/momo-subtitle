@@ -90,6 +90,7 @@ import com.momosubtitle.core.ui.MonoSmall
 import com.momosubtitle.core.ui.Motion
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -198,6 +199,13 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     // out from under the fingers.
     var pinned by remember { mutableStateOf<SegmentEntity?>(null) }
     val target = pinned ?: active
+    // A split needs the playhead strictly inside the line and at least two
+    // words to share between the halves.
+    val canSplit = target?.let { line ->
+        positionMs > line.startMs + SPLIT_GAP_MS &&
+            positionMs < line.endMs - SPLIT_GAP_MS &&
+            line.englishText.trim().count { it == ' ' } >= 1
+    } == true
     var draft by remember { mutableStateOf("") }
     var sessionBefore by remember { mutableStateOf<SegmentEntity?>(null) }
     var undoDepth by remember { mutableStateOf(EditHistory.depth(runId)) }
@@ -268,6 +276,55 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         scope.launch {
             db.segmentDao().updateTimes(segment.id, start, end)
             db.segmentDao().renumber(runId)
+        }
+    }
+
+    /**
+     * Cut a line in two where the video is.
+     *
+     * This is the fix for the line that swallowed two sentences: the playhead is
+     * the only place a person knows the break belongs, so the split happens
+     * there and the words are shared out in the same proportion as the time.
+     * Refused when the playhead is at either edge (nothing would be left on one
+     * side) or when there is only one word to share.
+     */
+    fun splitAtPlayhead() {
+        val segment = target ?: return
+        val pos = positionMs
+        val gap = SPLIT_GAP_MS
+        if (pos <= segment.startMs + gap || pos >= segment.endMs - gap) return
+        val words = segment.englishText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.size < 2) return
+        val fraction = (pos - segment.startMs).toDouble() / (segment.endMs - segment.startMs)
+        val take = (words.size * fraction).roundToInt().coerceIn(1, words.size - 1)
+        val head = words.take(take).joinToString(" ")
+        val tail = words.drop(take).joinToString(" ")
+        val tailStart = pos
+        val tailEnd = segment.endMs
+        pinned = null
+        scope.launch {
+            db.segmentDao().updateTimes(segment.id, segment.startMs, pos)
+            db.segmentDao().updateEnglish(segment.id, head)
+            db.segmentDao().insertAll(
+                listOf(
+                    SegmentEntity(
+                        runId = runId,
+                        seq = segment.seq + 1,
+                        startMs = tailStart,
+                        endMs = tailEnd,
+                        englishText = tail,
+                        originalText = null,
+                        sourceChunk = segment.sourceChunk
+                    )
+                )
+            )
+            // The new row's id is only known after the insert, and undo needs it
+            // to take that row away again, so it is looked up rather than guessed.
+            db.segmentDao().forRun(runId)
+                .firstOrNull { it.startMs == tailStart && it.endMs == tailEnd && it.englishText == tail }
+                ?.let { EditHistory.pushSplit(runId, segment, it.id) }
+            db.segmentDao().renumber(runId)
+            undoDepth = EditHistory.depth(runId)
         }
     }
 
@@ -541,6 +598,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     // while the chips just below clearly are pressable. This is
                     // the control people use on every line, so it gets a border,
                     // a fill and two halves that respond to a finger.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
@@ -567,6 +628,14 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                                 onClick = { target?.let { nudge(it, 100) } }
                             )
                         }
+                    }
+                    TextButton(
+                        onClick = { splitAtPlayhead() },
+                        enabled = canSplit,
+                        modifier = Modifier.testTag("split-line")
+                    ) {
+                        Text("Split here", style = MaterialTheme.typography.labelLarge)
+                    }
                     }
                     OutlinedTextField(
                         value = draft,
@@ -809,3 +878,6 @@ private fun StepperHalf(label: String, enabled: Boolean, tag: String, onClick: (
         )
     }
 }
+
+/** How far from either edge of a line a split is still worth making. */
+private const val SPLIT_GAP_MS = 150L

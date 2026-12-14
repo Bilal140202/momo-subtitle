@@ -18,6 +18,14 @@ object EditHistory {
         data class Times(val id: Long, val beforeStart: Long, val beforeEnd: Long) : Op
         data class Deleted(val segment: SegmentEntity) : Op
         data class Inserted(val id: Long) : Op
+
+        /**
+         * Several changes that a person made as one action, undone as one.
+         * A split touches three things - a new row, the first half's times and
+         * the first half's words - and undo has to put all three back or the
+         * line comes back mangled.
+         */
+        data class Batch(val ops: List<Op>) : Op
     }
 
     private val stacks = HashMap<String, ArrayDeque<Op>>()
@@ -42,15 +50,32 @@ object EditHistory {
 
     fun pushInsert(runId: String, segment: SegmentEntity) = push(runId, Op.Inserted(segment.id))
 
+    /** The original line, plus the id of the row the split added. */
+    fun pushSplit(runId: String, original: SegmentEntity, insertedId: Long) = push(
+        runId,
+        Op.Batch(
+            listOf(
+                Op.Inserted(insertedId),
+                Op.Times(original.id, original.startMs, original.endMs),
+                Op.Text(original.id, original.englishText)
+            )
+        )
+    )
+
     /** Puts the last edit back the way it was. Returns false when there is nothing to undo. */
     suspend fun undo(runId: String, dao: SegmentDao): Boolean {
         val op = stacks[runId]?.removeLastOrNull() ?: return false
+        revert(op, dao)
+        return true
+    }
+
+    private suspend fun revert(op: Op, dao: SegmentDao) {
         when (op) {
             is Op.Text -> dao.updateEnglish(op.id, op.before)
             is Op.Times -> dao.updateTimes(op.id, op.beforeStart, op.beforeEnd)
             is Op.Deleted -> dao.restore(op.segment)
             is Op.Inserted -> dao.deleteById(op.id)
+            is Op.Batch -> op.ops.forEach { revert(it, dao) }
         }
-        return true
     }
 }
