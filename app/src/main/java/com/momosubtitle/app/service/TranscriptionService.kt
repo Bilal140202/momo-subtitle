@@ -147,7 +147,12 @@ class TranscriptionService : Service() {
     private fun finishRun(runId: String) {
         active.remove(runId)
         if (active.isEmpty()) {
-            stopForeground(STOP_FOREGROUND_DETACH)
+            // The finished notification is already posted; this one is the progress
+            // bar. DETACH used to leave it in the shade, still ongoing, at whatever
+            // percentage the run reached - which reads as a stuck full bar sitting
+            // next to the finished message. Remove it instead.
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         } else {
             shownRunId = active.lastOrNull()
@@ -228,7 +233,7 @@ class TranscriptionService : Service() {
             .setContentText(text)
             .setContentIntent(contentIntent())
             .setAutoCancel(true)
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID + 1, builder.build())
+        getSystemService(NotificationManager::class.java).notify(NotificationIds.TRANSCRIPTION_DONE, builder.build())
     }
 
     companion object {
