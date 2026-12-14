@@ -123,32 +123,12 @@ class TimingSplitTest {
         compose.onAllNodesWithTag("cue-row")[0].performClick()
         Thread.sleep(700)
 
-        // Then play and watch for the moment the split becomes possible, rather
-        // than sleeping for a fixed time and hoping the playhead is where it
-        // should be. The button is enabled only while the playhead is inside the
-        // line with room on both sides, so its enabled state is the signal.
-        // The transport has to be on screen, not merely present: a clipped play
-        // button swallows the touch and the failure then looks like a player
-        // that will not start.
+        // Play, and wait for the playhead to leave zero before waiting for the
+        // split: a cold emulator needs a while to put the first frames up, and
+        // pressing play again while it is still starting would pause it.
         compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
-        // Say what the screen actually shows three seconds after pressing play,
-        // instead of only failing on the wait. The playhead's own text is the
-        // honest answer to "did it start".
-        Thread.sleep(3_000)
-        val playheadText: String? = runCatching {
-            compose.onNodeWithTag("playhead").fetchSemanticsNode()
-                .config[SemanticsProperties.Text].joinToString(" ") { it.text }
-        }.getOrNull()
-        val splitEnabled = runCatching {
-            compose.onNodeWithTag("split-line").assertIsEnabled(); true
-        }.getOrDefault(false)
-        File(outDir, "split-diag.txt").writeText(
-            "playhead=$playheadText splitEnabled=$splitEnabled\n" +
-                runBlocking { Graph.database.segmentDao().forRun(runId) }
-                    .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" }
-        )
-        capture("studio-split-diag.png")
+        compose.waitUntil(timeoutMillis = 60_000) { playheadSeconds() > 0 }
         compose.waitUntil(timeoutMillis = 30_000) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
@@ -312,6 +292,14 @@ class TimingSplitTest {
         )
         assertEquals("the second half starts with the words after the comma", "I", second.englishText.split(" ").first())
     }
+
+
+    /** The playhead as whole seconds, read from its own on-screen text. */
+    private fun playheadSeconds(): Int = runCatching {
+        val text = compose.onNodeWithTag("playhead").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].joinToString(" ") { it.text }
+        text.substringAfter(':').trim().toIntOrNull() ?: 0
+    }.getOrDefault(0)
 
     private fun capture(name: String) {
         instrumentation.waitForIdleSync()
