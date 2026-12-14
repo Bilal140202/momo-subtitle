@@ -253,7 +253,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
      */
     fun nudge(segment: SegmentEntity, deltaMs: Long) {
         val length = segment.endMs - segment.startMs
-        val latestStart = if (total > 0) (total - length).coerceAtLeast(0L) else Long.MAX_VALUE
+        // The project's own length, not the player's, which is only known once
+        // the video is ready: a line nudged before that still stops at the end.
+        val totalMs = ((project?.durationSec ?: 0.0) * 1000).toLong()
+        val latestStart = if (totalMs > 0) (totalMs - length).coerceAtLeast(0L) else Long.MAX_VALUE
         val start = (segment.startMs + deltaMs).coerceIn(0L, latestStart)
         val end = start + length
         if (start == segment.startMs && end == segment.endMs) return
