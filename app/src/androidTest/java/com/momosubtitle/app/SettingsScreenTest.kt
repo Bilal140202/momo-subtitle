@@ -38,7 +38,9 @@ class SettingsScreenTest {
         capture(outDir, "settings-dark.png")
         // The screen scrolls: the top frame shows the pickers, this one shows the
         // long text groups at the bottom, which is where a wall of grey would hide.
-        compose.onNodeWithText("Keep the spoken language", substring = true).performScrollTo()
+        // Scroll past the group, so its chips land in the middle of the frame
+        // instead of on the bottom edge where the label alone shows.
+        compose.onNodeWithText("What the captions are written in", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-language.png")
         // The internet paragraphs live behind a door: open it and shoot it open,
@@ -51,6 +53,7 @@ class SettingsScreenTest {
             compose.onAllNodesWithText("The internet is used for one thing", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("The internet is used for one thing", substring = true).performScrollTo()
         Thread.sleep(400)
         capture(outDir, "settings-dark-internet.png")
         assertTrue(
@@ -79,7 +82,7 @@ class SettingsScreenTest {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         render(dark = false)
         capture(outDir, "settings-light.png")
-        compose.onNodeWithText("Keep the spoken language", substring = true).performScrollTo()
+        compose.onNodeWithText("What the captions are written in", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-light-language.png")
         compose.onNodeWithText("Privacy", substring = true).performScrollTo()
