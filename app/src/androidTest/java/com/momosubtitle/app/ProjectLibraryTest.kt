@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -120,10 +121,22 @@ class ProjectLibraryTest {
         showHome()
 
         compose.onNodeWithTag("project-menu").performClick()
-        Thread.sleep(800)
+        // Wait for the menu to be on screen before shooting. The first attempt
+        // slept and photographed, and the frame came out with the menu still
+        // closed - the animation had not started. Waiting on the node is the
+        // difference between a picture of the thing and a picture of the
+        // moment before it.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag("rename-project").fetchSemanticsNodes().isNotEmpty()
+        }
+        Thread.sleep(500)
         capture("library-menu.png")
+
         compose.onNodeWithTag("delete-project").performClick()
-        Thread.sleep(800)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Delete this project?").fetchSemanticsNodes().isNotEmpty()
+        }
+        Thread.sleep(500)
         capture("library-delete-confirm.png")
     }
 
