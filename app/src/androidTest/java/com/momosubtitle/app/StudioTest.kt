@@ -24,6 +24,7 @@ import com.momosubtitle.feature.editor.EditHistory
 import com.momosubtitle.feature.editor.EditorScreen
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Ignore
@@ -169,9 +170,19 @@ class StudioTest {
                     .any { it.englishText == "Edited while it played" }
             }
         }
-        // Leaving the field closes one undo step.
+        // Leaving the field closes one undo step, and this same press starts
+        // playback: the handler clears focus and then plays.
         compose.onNodeWithTag("play-pause").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) > 0 }
+
+        // Playback has to actually advance. The store shots are taken by seeking,
+        // which is a different code path, so without this assertion a dead player
+        // would pass every test and ship. Generous wait: a cold emulator takes a
+        // while to put the first frames on screen.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching { playhead() != "0:00" }.getOrDefault(false)
+        }
+        assertNotEquals("the player must move the playhead", "0:00", playhead())
 
         // A line can be added at the playhead.
         val before = runBlocking { Graph.database.segmentDao().forRun(runId).size }
@@ -195,6 +206,13 @@ class StudioTest {
         }
         captureScreen(outDir, "studio.png")
     }
+
+
+    /** The playhead as the screen draws it, e.g. "0:02". */
+    private fun playhead(): String =
+        compose.onNodeWithTag("playhead").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+            .joinToString("") { it.text }
 
     /** The whole phone screen, at the size a person sees, for the design record. */
     private fun captureScreen(dir: File, name: String) {
