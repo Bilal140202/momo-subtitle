@@ -214,6 +214,10 @@ jobs:
             # The store frames of the studio, the export and the notification need a
             # project with captions, which the suite leaves behind. The release APK
             # goes back on first so the frames are the shipped app, not the debug one.
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb exec-out run-as com.momosubtitle.app cat files/japanese-speech.mp4 > /tmp/clip.mp4; adb push /tmp/clip.mp4 /sdcard/Download/japanese-speech.mp4; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/japanese-speech.mp4; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; fi
+            # The release APK goes back on after the library is emptied, so the frames
+            # are the shipped app with exactly one finished project in it: the real
+            # clip, imported through the app's own share intent and run to completion.
             if [ "${{ matrix.api-level }}" = "35" ]; then adb install -r $(ls apk/momo-subtitle-*universal-release.apk 2>/dev/null | head -1) && python3 scripts/ci/capture_screens.py screenshots --store-only; fi
             mkdir -p artifacts/burnin
             # A file that is not on the device must not arrive as a file: the redirect

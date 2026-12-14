@@ -228,6 +228,30 @@ def centre_of_text_containing(xml, needle):
     return None
 
 
+def media_uri_for(display_name):
+    """The content:// URI MediaStore gave this file, or None.
+
+    A file:// path is not something the app can read back, so the import has to
+    come from the media store the way a gallery share does.
+    """
+    query = adb(
+        "shell", "content", "query",
+        "--uri", "content://media/external/video/media",
+        "--projection", "_id:_display_name",
+        "--where", f"_display_name='{display_name}'",
+    ).stdout
+    match = re.search(r"_id=(\d+)", query)
+    return f"content://media/external/video/media/{match.group(1)}" if match else None
+
+
+def dump_screen(name):
+    """Keep the hierarchy of a step that may not behave, next to the frames."""
+    path = os.path.join(OUT, f"{name}-ui.xml")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(ui_xml())
+    return path
+
+
 def capture_store_flow():
     """The states the Play listing promises, photographed from the real app.
 
@@ -254,24 +278,47 @@ def capture_store_flow():
 
     try:
         demo_mode_on()
+        # The library was emptied before this step and the clip was put back on the
+        # device, so the run below is the only project there is. That is the Home
+        # frame: one finished project, real speech, nothing left over from a test.
+        uri = media_uri_for("japanese-speech.mp4")
+        if uri is None:
+            step("import", False, "japanese-speech.mp4 is not in the media store")
+            return
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
-        adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
-        time.sleep(8)
-        screencap("05-home-with-project.png")
+        adb("shell", "am", "start", "-a", "android.intent.action.SEND",
+            "-t", "video/mp4", "--eu", "android.intent.extra.STREAM", uri,
+            "-n", "com.momosubtitle.app/.MainActivity")
+        time.sleep(10)
+        dump_screen("import")
+        screencap("04-import.png")
+        step("import", True, uri)
+
+        # Whatever the import screen asks for, it ends in a start.
+        for label in ("Start transcription", "Download the 57 MB model and start", "Start"):
+            if tap_label(label):
+                step("start run", True, label)
+                break
+        else:
+            step("start run", False, "no start action after the import intent")
+
+        deadline = time.time() + 600
+        done = False
+        while time.time() < deadline:
+            screen = ui_xml()
+            if "Finished" in screen or "100%" in screen:
+                done = True
+                break
+            time.sleep(6)
+        step("run finished", done)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(4)
+        screencap("05-home-one-project.png")
         step("home", True)
 
-        # The real Japanese clip from the translation test, not the seeded project
-        # the studio test leaves behind: a store frame has to show a sentence that
-        # is actually a sentence, in both languages.
-        home = ui_xml()
-        point = centre_of_text_containing(home, "japanese-speech")
+        point = first_clickable_below(ui_xml())
         if point is None:
-            point = first_clickable_below(home)
-            step("real clip project", False, "no japanese-speech row; using the first project")
-        else:
-            step("real clip project", True)
-        if point is None:
-            step("open project", False, "no project row on Home; the suite left nothing to open")
+            step("open project", False, "no project row on Home after the run")
             return
         adb("shell", "input", "tap", str(point[0]), str(point[1]))
         time.sleep(7)
