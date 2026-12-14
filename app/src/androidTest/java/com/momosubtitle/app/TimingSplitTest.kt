@@ -131,9 +131,9 @@ class TimingSplitTest {
         // instead of only failing on the wait. The playhead's own text is the
         // honest answer to "did it start".
         Thread.sleep(3_000)
-        val playheadText = runCatching {
+        val playheadText: String? = runCatching {
             compose.onNodeWithTag("playhead").fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+                .config[SemanticsProperties.Text].joinToString(" ") { it.text }
         }.getOrNull()
         val splitEnabled = runCatching {
             compose.onNodeWithTag("split-line").assertIsEnabled(); true
