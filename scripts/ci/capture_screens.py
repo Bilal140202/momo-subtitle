@@ -189,13 +189,13 @@ def first_clickable_below(xml, top_fraction=0.25):
 def capture_store_flow():
     """The states the Play listing promises, photographed from the real app.
 
-    Runs after the instrumented suite, because that is what leaves a project with
-    captions in the database. Every frame here is the shipped app drawing itself,
-    not a test composition: Home with the finished project, the studio with the
-    captions on the video, the export running with its percentage and time left,
-    the notification while the app is in the background, and the finished screen.
-    Best effort and logged: a flow that cannot be driven leaves its reason in
-    store-flow.log instead of a gap that looks like a pass.
+    Runs after the instrumented suite, because that is what leaves a finished run
+    with captions in the database. Every frame here is the shipped app drawing
+    itself: Home with the project, the finished run, the studio with the captions
+    on the video, the export screen, the export running with its percentage and
+    time left, the notification while the app is in the background, and the
+    finished screen. Best effort and logged: a step that cannot be driven leaves
+    its reason in store-flow.log instead of a gap that looks like a pass.
     """
     log_path = os.path.join(OUT, "store-flow.log")
     steps = []
@@ -206,57 +206,75 @@ def capture_store_flow():
         with open(log_path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(steps) + "\n")
 
+    def step(name, ok, detail=""):
+        log(f"{'ok  ' if ok else 'FAIL'} {name}{(' - ' + detail) if detail else ''}")
+        return ok
+
     try:
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(8)
         screencap("05-home-with-project.png")
-        log("home captured")
+        step("home", True)
 
         point = first_clickable_below(ui_xml())
         if point is None:
-            log("no project row found on Home; the suite left nothing to open")
+            step("open project", False, "no project row on Home; the suite left nothing to open")
             return
         adb("shell", "input", "tap", str(point[0]), str(point[1]))
-        time.sleep(6)
-        screencap("06-studio-with-captions.png")
-        log(f"tapped the first project at {point}, studio captured")
+        time.sleep(7)
+        screencap("06-run-finished.png")
+        step("finished run", True, f"tapped the first project at {point}")
 
-        if not tap_label("Export", by_description=True):
-            log("no Export action on the studio screen")
+        if not tap_label("Open studio"):
+            step("open studio", False, "no Open studio action on the run screen")
             return
+        time.sleep(7)
+        screencap("07-studio-with-captions.png")
+        step("studio", True)
+
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(4)
-        screencap("07-export-screen.png")
-        log("export screen captured")
+
+        if not tap_label("Export a video with captions"):
+            step("export screen", False, "no export action on the run screen")
+            return
+        time.sleep(5)
+        screencap("08-export-screen.png")
+        step("export screen", True)
 
         if not tap_label("Export video with captions"):
-            log("no start action on the export screen")
+            step("start export", False, "no start action on the export screen")
             return
-        time.sleep(10)
-        screencap("08-export-running.png")
-        log("export running captured")
+        time.sleep(3)
+        screencap("09-export-running.png")
+        time.sleep(5)
+        screencap("09b-export-running-late.png")
+        step("export running", True)
 
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
-        time.sleep(4)
+        time.sleep(3)
         adb("shell", "cmd", "statusbar", "expand-notifications")
         time.sleep(2)
-        screencap("09-export-notification.png")
+        screencap("10-export-notification.png")
         adb("shell", "cmd", "statusbar", "collapse")
-        log("notification captured")
+        step("notification", True)
 
         deadline = time.time() + 240
+        finished = False
         while time.time() < deadline:
             adb("shell", "cmd", "statusbar", "expand-notifications")
             time.sleep(1)
             shade = ui_xml()
             adb("shell", "cmd", "statusbar", "collapse")
-            if "Saved" in shade or "finished" in shade.lower():
+            if "Saved" in shade or "is ready" in shade.lower() or "Play" in shade:
+                finished = True
                 break
             time.sleep(5)
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(6)
-        screencap("10-export-finished.png")
-        log("finished screen captured")
+        screencap("11-export-finished.png")
+        step("finished screen", finished, "waited for the notification to finish")
     except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
         log(f"store flow stopped: {exc}")
 
