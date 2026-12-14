@@ -275,13 +275,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
 
         if (project != null) {
             // The player, the editing card and the style chips used to take the
-            // whole screen, which left the caption list with no height at all:
-            // it composed one row and clipped it. Bounded and scrollable here,
-            // so the list below always keeps room.
+            // whole screen, which left the caption list with no height at all.
+            // `fill = false` did not bound it either: with verticalScroll inside,
+            // the column measures its whole content, takes every pixel, and the
+            // list below is laid out at the bottom edge with zero height. The
+            // semantics tree of that state has the list at t=1280, b=1280 on a
+            // 1280-pixel screen. Both halves now claim space, so a transcript that
+            // exists is always visible, and the player half scrolls inside itself.
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
+                    .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
             // ---- Player, with the caption drawn by the export's own renderer ----
