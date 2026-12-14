@@ -58,6 +58,18 @@ class ExportBackgroundTest {
         // process-wide singleton. The next class that opens the export screen
         // would find "Saved" instead of the export button.
         ExportJob.reset()
+        // Where the swipe works, this test has just removed the app's task, so the
+        // launcher is what is on screen. Every later test expects an activity to
+        // compose into, and on the two Android 30 legs that is exactly why
+        // StudioTest found no cue rows: the screenshot at the timeout showed the
+        // home screen. Put a task back before leaving.
+        runCatching {
+            target.startActivity(
+                android.content.Intent(target, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            Thread.sleep(1_500)
+        }
     }
 
     @Test
