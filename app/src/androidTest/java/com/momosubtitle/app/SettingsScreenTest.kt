@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -34,6 +35,11 @@ class SettingsScreenTest {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         render(dark = true)
         capture(outDir, "settings-dark.png")
+        // The screen scrolls: the top frame shows the pickers, this one shows the
+        // long text groups at the bottom, which is where a wall of grey would hide.
+        compose.onNodeWithText("Licences", substring = true).performScrollTo()
+        Thread.sleep(600)
+        capture(outDir, "settings-dark-licences.png")
 
         listOf(
             "Appearance", "Theme", "Performance", "Caption language",
@@ -51,6 +57,9 @@ class SettingsScreenTest {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         render(dark = false)
         capture(outDir, "settings-light.png")
+        compose.onNodeWithText("Privacy", substring = true).performScrollTo()
+        Thread.sleep(600)
+        capture(outDir, "settings-light-privacy.png")
     }
 
     private fun render(dark: Boolean) {
@@ -60,6 +69,9 @@ class SettingsScreenTest {
             }
         }
         compose.waitForIdle()
+        // The first frame is not the first screenshot: give the window a moment
+        // to actually draw, or the capture is the background colour and nothing.
+        Thread.sleep(1_500)
     }
 
     private fun capture(dir: File, name: String) {
