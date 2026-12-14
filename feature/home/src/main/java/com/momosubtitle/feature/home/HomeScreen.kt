@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.momosubtitle.core.common.Graph
@@ -104,7 +105,13 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The title column takes what is left after the pill and the
+                // settings button, and never more. On a 320 dp phone the pill
+                // used to be squeezed to three lines while the title ran into it.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         color = IndigoPrimary.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(8.dp),
@@ -120,12 +127,14 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             "Momo Subtitle",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         // The store's first screenshot leans on this line: the
                         // promise has to be on the screen a stranger meets, not
@@ -133,7 +142,9 @@ fun HomeScreen(
                         Text(
                             "No account, no upload. Everything runs on this phone.",
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = Slate500
+                            color = Slate500,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -146,7 +157,9 @@ fun HomeScreen(
                             "${projects.size} project${if (projects.size == 1) "" else "s"}",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     IconButton(onClick = onOpenSettings) {

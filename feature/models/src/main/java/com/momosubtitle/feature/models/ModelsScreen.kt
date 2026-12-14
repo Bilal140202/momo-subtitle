@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -174,7 +175,13 @@ fun ModelsScreen() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Same shape as Home: the trailing pill keeps its width, the
+                // title column takes the rest and truncates. A 320 dp phone is
+                // where an unweighted Row shows it.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         color = IndigoPrimary.copy(alpha = 0.14f),
                         shape = RoundedCornerShape(8.dp),
@@ -190,16 +197,20 @@ fun ModelsScreen() {
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             "Models",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             "Downloaded once, runs offline",
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                            color = Slate500
+                            color = Slate500,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -211,7 +222,9 @@ fun ModelsScreen() {
                         "$installedCount installed",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -321,7 +334,8 @@ private fun ModelCard(
                     Text(
                         spec.displayName,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +343,8 @@ private fun ModelCard(
                             TimeFormat.humanBytes(spec.sizeBytes),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate400
+                            color = Slate400,
+                            maxLines = 1
                         )
                         Text(
                             "  ·  " + when {
@@ -342,7 +357,13 @@ private fun ModelCard(
                             color = when {
                                 active || downloading -> MaterialTheme.colorScheme.primary
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            },
+                            // The badge is the last thing in the row, so it is
+                            // the thing that gives way: it truncates instead of
+                            // running over the title above it.
+                            modifier = Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
