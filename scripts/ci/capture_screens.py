@@ -324,12 +324,30 @@ def capture_store_flow():
         time.sleep(3)
         log("clip on device: " + adb("shell", "ls", "-l",
             "/sdcard/Download/poem-reading.mp4").stdout.strip())
-        rows = adb("shell", "content", "query", "--uri", "content://media/external/video/media",
-                   "--projection", "_id:_data", "--where",
-                   "_data LIKE '%poem-reading.mp4'").stdout
-        log("media store: " + re.sub(r"\s+", " ", rows).strip())
-        found = re.search(r"_id=(\d+)", rows)
-        shared = ("content://media/external/video/media/" + found.group(1)) if found \
+        # The query goes through the shell, which splits a --where clause with
+        # quotes in it, so ask for every video row and pick the clip here.
+        def clip_row():
+            rows = adb("shell", "content", "query", "--uri",
+                       "content://media/external/video/media",
+                       "--projection", "_id:_data").stdout
+            for line in rows.splitlines():
+                if "poem-reading.mp4" in line:
+                    found = re.search(r"_id=(\d+)", line)
+                    if found:
+                        log("media store row: " + line.strip())
+                        return found.group(1)
+            log("media store: no row for the clip ("
+                + str(len(rows.splitlines())) + " video rows)")
+            return None
+
+        row = clip_row()
+        if row is None:
+            adb("shell", "am", "broadcast", "-a",
+                "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                "-d", "file:///sdcard/Download/poem-reading.mp4")
+            time.sleep(5)
+            row = clip_row()
+        shared = ("content://media/external/video/media/" + row) if row \
             else "file:///sdcard/Download/poem-reading.mp4"
         log("handing the app: " + shared)
         for permission in ("android.permission.POST_NOTIFICATIONS",
