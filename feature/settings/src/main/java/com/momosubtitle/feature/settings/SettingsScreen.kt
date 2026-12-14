@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +132,7 @@ fun SettingsScreen() {
     val context = LocalContext.current
     val vm: SettingsViewModel = viewModel { SettingsViewModel(Graph.settings, context.applicationContext) }
     val s = vm.state
+    var showInternet by remember { mutableStateOf(false) }
     val version = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -383,20 +385,11 @@ fun SettingsScreen() {
         }
 
         SettingsGroup("Privacy") {
+            // The promise stays on screen: no account, no server, nothing uploaded.
+            // The two paragraphs that explain the internet are behind one door,
+            // because they are a detail, not the promise.
             Text(
                 "Momo has no account and no server. Your videos, audio, captions and projects stay in this phone's storage and are never uploaded. There is no analytics, no crash reporting and no advertising.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                "The internet is used for one thing: downloading the speech and translation models the first time you need them. Those downloads come from the model hosts, which see the request the same way any download does. After that Momo works offline.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                "If your phone has Google Play services, the first translation attempt uses Google ML Kit on the device. Nothing is sent to Google for it, but the ML Kit library is Google's software and covered by Google's ML Kit terms.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -406,6 +399,30 @@ fun SettingsScreen() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(Spacing.sm))
+            TextButton(
+                onClick = { showInternet = !showInternet },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            ) {
+                Text(
+                    if (showInternet) "How Momo uses the internet  −" else "How Momo uses the internet  +",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            if (showInternet) {
+                Text(
+                    "The internet is used for one thing: downloading the speech and translation models the first time you need them. Those downloads come from the model hosts, which see the request the same way any download does. After that Momo works offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                Text(
+                    "If your phone has Google Play services, the first translation attempt uses Google ML Kit on the device. Nothing is sent to Google for it, but the ML Kit library is Google's software and covered by Google's ML Kit terms.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         SettingsGroup("Licences") {

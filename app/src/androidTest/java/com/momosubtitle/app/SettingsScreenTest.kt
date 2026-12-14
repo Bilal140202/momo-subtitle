@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,13 +41,22 @@ class SettingsScreenTest {
         compose.onNodeWithText("Caption language", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-language.png")
+        // The internet paragraphs live behind a door: open it and shoot it open,
+        // so the frame proves the door works rather than only that it exists.
+        compose.onNodeWithText("How Momo uses the internet", substring = true).performScrollTo()
+        Thread.sleep(400)
+        capture(outDir, "settings-dark-privacy.png")
+        compose.onNodeWithText("How Momo uses the internet", substring = true).performClick()
+        Thread.sleep(600)
+        capture(outDir, "settings-dark-internet.png")
         compose.onNodeWithText("Licences", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-licences.png")
 
         listOf(
             "Appearance", "Theme", "Performance", "Caption language",
-            "Caption style", "Export quality", "Temporary files", "Privacy", "Licences"
+            "Caption style", "Export quality", "Temporary files", "Privacy",
+            "How Momo uses the internet", "Licences"
         ).forEach { label ->
             assertTrue(
                 "settings should show a group or control called $label",
