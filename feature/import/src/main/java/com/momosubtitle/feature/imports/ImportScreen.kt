@@ -416,6 +416,26 @@ fun ImportScreen(
             }
         }
 
+        // Say what the language costs before it starts. Google's translator
+        // brings its own models; the offline one downloads this direction once,
+        // and a silent download on someone's data plan is how an app gets
+        // uninstalled.
+        val downloadBytes = remember(target, settings) {
+            runCatching { Translation.downloadBytesFor(context, target) }.getOrDefault(0L)
+        }
+        if (downloadBytes > 0) {
+            Text(
+                "${CaptionLanguages.label(target)} captions need a one-time download of " +
+                    "${TimeFormat.humanBytes(downloadBytes)} on this phone, because it has no " +
+                    "Google Play services to translate with.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.xl, vertical = Spacing.xs)
+                    .testTag("download-size-note")
+            )
+        }
+
         OptionGroup("Caption language") {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),

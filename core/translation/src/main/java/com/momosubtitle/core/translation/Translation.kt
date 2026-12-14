@@ -152,22 +152,22 @@ object Translation {
     /**
      * The engine for this phone.
      *
-     * M2M100 first: it translates straight from the spoken language to the one
-     * the viewer picked, and the English hop it replaces is what invented place
-     * names. It needs about 1.4 GB resident, so a phone without the memory gets
-     * ML Kit where Play services is present and the OPUS hop where it is not.
-     * Whatever runs, the app says which one it got and why, because a phone
-     * quietly producing worse Hindi is worse than saying so.
+     * Google's on-device translator where Play services is present, OPUS-MT per
+     * direction where it is not. M2M100 - one model straight between 97
+     * languages, 1.15 GB of assets and about 1.4 GB resident - is not a phone
+     * engine: a phone that swaps to run it feels broken whatever the output
+     * says, so it is not on this path at all. Whatever runs, the app says which
+     * one it got and why, because a phone quietly producing worse Hindi is worse
+     * than saying so.
      */
     fun engine(context: Context, source: String? = null, target: String? = null): Translator =
-        when (val choice = choice(context, source, target)) {
-            Engine.M2M100 -> M2m100Translator(context.applicationContext)
+        when (choice(context, source, target)) {
             Engine.MLKIT -> MlKitTranslator(context.applicationContext)
             Engine.OPUS -> MarianOnnxTranslator(context.applicationContext)
             Engine.NONE -> throw TranslationUnavailableException(NO_OPUS_MESSAGE)
         }
 
-    enum class Engine { M2M100, MLKIT, OPUS, NONE }
+    enum class Engine { MLKIT, OPUS, NONE }
 
     /**
      * Which engine [engine] would pick, without loading anything.
@@ -179,22 +179,13 @@ object Translation {
      * for a pair Google does not translate.
      */
     fun choice(context: Context, source: String? = null, target: String? = null): Engine {
-        val hasMemory = MemoryBudget.totalRamBytes(context) >= M2M100_MIN_TOTAL_RAM
         val pairIsGoogles = source == null || target == null || MlKitSupport.supports(source, target)
         return when {
             PlayServices.isAvailable(context) && pairIsGoogles -> Engine.MLKIT
-            hasMemory -> Engine.M2M100
             OPUS_ENABLED -> Engine.OPUS
             else -> Engine.NONE
         }
     }
-
-    /**
-     * 4 GB of total RAM. M2M100 peaks around 1.4 GB resident, and a phone that
-     * nominally has 3 GB does not leave that much to one app. This is the number
-     * to revisit with a real device, not a guess to defend.
-     */
-    private const val M2M100_MIN_TOTAL_RAM = 4_000_000_000L
 
     /**
      * The OPUS-MT engine: ONNX Runtime, int8 Marian models fetched from our own
@@ -208,9 +199,22 @@ object Translation {
         "This phone has no Google Play services, and the offline translator is not in this build yet. " +
             "Captions stay in the spoken language."
 
+    /**
+     * What picking this caption language would download on this phone, in bytes.
+     *
+     * Zero when the engine is Google's - its models are not ours to ship - and
+     * the size of the one direction this phone would fetch when it is OPUS.
+     * The import screen says this out loud before anything starts, because a
+     * silent download on someone's data plan is how an app gets uninstalled.
+     */
+    fun downloadBytesFor(context: Context, target: String): Long {
+        if (choice(context, null, target) != Engine.OPUS) return 0L
+        if (target == CaptionLanguages.NONE || target.isBlank()) return 0L
+        return TranslationModels.totalBytesFor("en", target)
+    }
+
     /** For tests and diagnostics only. */
     fun engineName(context: Context): String = when (choice(context)) {
-        Engine.M2M100 -> "m2m100"
         Engine.MLKIT -> "mlkit"
         Engine.OPUS -> "opus-mt"
         Engine.NONE -> "none"
@@ -218,8 +222,6 @@ object Translation {
 
     /** One plain sentence for the person using the app. */
     fun engineReason(context: Context): String = when (choice(context)) {
-        Engine.M2M100 ->
-            "Translating directly between languages with the full model, which keeps names and places intact."
         Engine.MLKIT ->
             "This phone does not have the memory for the full model, so captions use Google's translator instead."
         Engine.OPUS ->
@@ -231,14 +233,12 @@ object Translation {
     /**
      * The caption languages this phone can produce, so the picker offers what
      * will actually work rather than failing after the video is transcribed.
-     * M2M100 is the one that decides in practice: Telugu, Maltese and Esperanto
-     * are in the design list but are not M2M100 languages, so they drop out
-     * here instead of producing an empty caption later.
+     * What is offered is what this phone can actually produce: Google's list
+     * where it is present, and only the directions OPUS has published where it
+     * is not, so a language never appears in the picker and then fails after the
+     * video is transcribed.
      */
     fun supportedTargets(context: Context): List<CaptionLanguage> = when (choice(context)) {
-        Engine.M2M100 -> CaptionLanguages.targets.filter {
-            it.code == CaptionLanguages.NONE || M2m100Models.languageId(it.code) != null
-        }
         Engine.MLKIT -> CaptionLanguages.targets
         Engine.OPUS -> TranslationModels.captionLanguages()
         Engine.NONE -> CaptionLanguages.targets.filter { it.code == CaptionLanguages.NONE }
