@@ -135,63 +135,62 @@ class AudioExtractor(private val context: Context) {
                     val info = MediaCodec.BufferInfo()
                     var inputDone = false
                     var outputDone = false
-                    // Poll both directions with a zero timeout and only sleep when
-                    // neither has anything, instead of waiting 10 ms on the output
-                    // for every frame. An AAC frame is about 23 ms of audio, so an
-                    // hour is about 159,000 frames: one 10 ms stall per frame is
-                    // 1,590 seconds, which is exactly what this stage used to cost.
+                    // Keep the decoder fed, then drain it. Waiting a frame at a
+                    // time - however short the timeout - starves it: an AAC frame is
+                    // about 23 ms of audio, so an hour is ~159,000 frames and any
+                    // stall per frame is minutes. Fill every input buffer the codec
+                    // will take, then take every output it has, and sleep only when
+                    // neither side had anything to do.
                     while (!outputDone) {
-                        var progressed = false
-                        if (!inputDone) {
+                        var didWork = false
+                        while (!inputDone) {
                             val inIdx = codec.dequeueInputBuffer(0)
-                            if (inIdx >= 0) {
-                                val ib = codec.getInputBuffer(inIdx)!!
-                                val size = ex.readSampleData(ib, 0)
-                                if (size < 0) {
-                                    codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    inputDone = true
-                                } else {
-                                    codec.queueInputBuffer(inIdx, 0, size, ex.sampleTime, 0)
-                                    ex.advance()
-                                }
-                                progressed = true
+                            if (inIdx < 0) break
+                            val ib = codec.getInputBuffer(inIdx)!!
+                            val size = ex.readSampleData(ib, 0)
+                            if (size < 0) {
+                                codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                codec.queueInputBuffer(inIdx, 0, size, ex.sampleTime, 0)
+                                ex.advance()
                             }
+                            didWork = true
                         }
-                        val outIdx = codec.dequeueOutputBuffer(info, 0)
-                        when {
-                            outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        while (true) {
+                            val outIdx = codec.dequeueOutputBuffer(info, 0)
+                            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                                 val of = codec.outputFormat
                                 srcRate = of.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                                 srcChannels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                                 resampler.reset(srcRate)
-                                progressed = true
+                                didWork = true
+                                continue
                             }
-                            outIdx >= 0 -> {
-                                val ob = codec.getOutputBuffer(outIdx)!!
-                                if (info.size > 0) {
-                                    val shorts = ShortArray(info.size / 2)
-                                    ob.order(ByteOrder.nativeOrder()).asShortBuffer().get(shorts, 0, shorts.size)
-                                    emit(shorts, srcChannels, resampler)
-                                    frames++
-                                }
-                                codec.releaseOutputBuffer(outIdx, false)
-                                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
-                                if (totalDurationMs > 0 && info.presentationTimeUs > 0) {
-                                    val pct = (info.presentationTimeUs / 1000 * 100 / totalDurationMs).toInt()
-                                    if (pct != lastProgress && pct in 0..100) {
-                                        lastProgress = pct
-                                        onProgress(pct / 100.0f)
-                                    }
-                                }
-                                progressed = true
+                            if (outIdx < 0) break
+                            val ob = codec.getOutputBuffer(outIdx)!!
+                            if (info.size > 0) {
+                                val shorts = ShortArray(info.size / 2)
+                                ob.order(ByteOrder.nativeOrder()).asShortBuffer().get(shorts, 0, shorts.size)
+                                emit(shorts, srcChannels, resampler)
+                                frames++
                             }
+                            codec.releaseOutputBuffer(outIdx, false)
+                            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                            if (totalDurationMs > 0 && info.presentationTimeUs > 0) {
+                                val pct = (info.presentationTimeUs / 1000 * 100 / totalDurationMs).toInt()
+                                if (pct != lastProgress && pct in 0..100) {
+                                    lastProgress = pct
+                                    onProgress(pct / 100.0f)
+                                }
+                            }
+                            didWork = true
                         }
-                        if (!progressed && !outputDone) {
-                            // The decoder has nothing for us yet. Wait a short beat
-                            // rather than spinning, and count it so the cost of
-                            // waiting is visible instead of inferred.
+                        if (!didWork && !outputDone) {
+                            // Both sides are empty: the decoder is working on what we
+                            // just gave it. Count the wait so its cost is visible.
                             val before = SystemClock.elapsedRealtime()
-                            codec.dequeueOutputBuffer(info, 2)
+                            Thread.sleep(2)
                             waitedMs += SystemClock.elapsedRealtime() - before
                             waits++
                         }
