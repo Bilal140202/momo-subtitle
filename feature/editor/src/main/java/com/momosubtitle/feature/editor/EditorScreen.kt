@@ -316,7 +316,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             // list below it disappears.
             val config = LocalConfiguration.current
             val widthLimit = config.screenWidthDp.dp - Spacing.xl * 2
-            val heightLimit = config.screenHeightDp.dp * 0.5f
+            // Leave room for the transport row and a couple of caption lines: at
+            // half the screen height a portrait preview pushed the play button
+            // out of the frame entirely, and the preview is not the whole screen.
+            val heightLimit = config.screenHeightDp.dp * 0.4f
             val previewWidth = if (widthLimit / previewAspect > heightLimit) {
                 heightLimit * previewAspect
             } else {
