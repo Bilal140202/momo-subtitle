@@ -203,8 +203,11 @@ fun HomeScreen(
                     .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)
             ) {
+                // The pill above already pluralises; the stat block did not,
+                // and "1 projects" is the kind of thing a person notices in a
+                // screenshot before they notice anything else.
                 Figure(mediaLabel, "of media")
-                Figure("${projects.size}", "projects")
+                Figure("${projects.size}", if (projects.size == 1) "project" else "projects")
                 Figure("$done", "finished")
             }
         }
