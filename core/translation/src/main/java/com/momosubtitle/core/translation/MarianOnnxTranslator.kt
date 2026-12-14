@@ -32,6 +32,8 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val decoder: OrtSession,
         val decoderWithPast: OrtSession,
         val tokenizer: UnigramTokenizer,
+        /** The target side's vocabulary, or the same one when the pair shares it. */
+        val outTokenizer: UnigramTokenizer,
         val hiddenSize: Long,
         val startToken: Long,
         val eosToken: Int,
@@ -62,6 +64,13 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
         val decoder = env.createSession(File(dir, direction.decoder.name).absolutePath, options)
         val decoderWithPast = env.createSession(File(dir, direction.decoderWithPast.name).absolutePath, options)
         val tokenizer = UnigramTokenizer(File(dir, direction.vocab.name))
+        // Two vocabularies when the pair has them: the input is segmented with
+        // the source side's pieces, the output read back with the target side's.
+        // One shared vocabulary is only right when both sides really are the
+        // same language, and Helsinki's pairs are not.
+        val outTokenizer = direction.targetVocab
+            ?.let { UnigramTokenizer(File(dir, it.name)) }
+            ?: tokenizer
 
         // The graphs are fixed: one encoder output, and the decoder's cache
         // tensors come in pairs per layer. Reading the names once means a
@@ -81,6 +90,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
             decoder = decoder,
             decoderWithPast = decoderWithPast,
             tokenizer = tokenizer,
+            outTokenizer = outTokenizer,
             hiddenSize = hiddenSize,
             startToken = 60715L,
             eosToken = 0,
@@ -161,7 +171,7 @@ class MarianOnnxTranslator(private val context: Context) : Translator {
                 mask.close()
                 hiddenTensor.close()
             }
-            d.tokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
+            d.outTokenizer.decode(out, special = setOf(d.eosToken, PAD_TOKEN))
         }
 
     private fun argmaxLastRow(logits: FloatArray, vocab: Int): Int {

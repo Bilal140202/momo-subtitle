@@ -16,9 +16,19 @@ data class TranslationDirection(
     val encoder: ModelFile,
     val decoder: ModelFile,
     val decoderWithPast: ModelFile,
-    val vocab: ModelFile
+    /**
+     * The vocabulary the input is read with. Helsinki's pairs ship two - one per
+     * side - because the two languages do not share pieces: hi->en reads Hindi
+     * with a 1,057,690-byte vocabulary and writes English with an 813,128-byte
+     * one. Segmenting one side against the other's pieces gives sentences that
+     * look nearly right and are wrong, which is the worst kind of wrong.
+     */
+    val vocab: ModelFile,
+    /** The vocabulary the output is written with, when the pair has its own. */
+    val targetVocab: ModelFile? = null
 ) {
-    val files: List<ModelFile> get() = listOf(encoder, decoder, decoderWithPast, vocab)
+    val files: List<ModelFile>
+        get() = listOfNotNull(encoder, decoder, decoderWithPast, vocab, targetVocab)
     val bytes: Long get() = files.sumOf { it.bytes }
 }
 
