@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -359,17 +360,29 @@ private fun DoneExport(name: String, uri: Uri?, captions: Int, onAnother: () -> 
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(Spacing.lg))
-        Button(
-            onClick = {
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "video/mp4")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { context.startActivity(intent) }
-            },
-            shape = RoundedCornerShape(Radius.card),
-            enabled = uri != null
-        ) { Text("Play") }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Button(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "video/mp4")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(intent) }
+                },
+                shape = RoundedCornerShape(Radius.card),
+                enabled = uri != null
+            ) { Text("Play") }
+            // The loop used to dead-end here: the file was written, the
+            // notification could play it, and the only way to send it to anyone
+            // was to go find it in the Files app. This is the same one tap the
+            // person came for.
+            OutlinedButton(
+                onClick = { uri?.let { shareExport(context, it) } },
+                shape = RoundedCornerShape(Radius.card),
+                enabled = uri != null,
+                modifier = Modifier.testTag("share-export")
+            ) { Text("Share") }
+        }
         Spacer(Modifier.height(Spacing.sm))
         TextButton(onClick = onAnother) { Text("Export another") }
     }

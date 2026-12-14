@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -168,6 +169,10 @@ class ExportScreenTest {
         }
         Thread.sleep(600)
         capture(outDir, "export-done.png")
+        assertTrue(
+            "the done screen offers Share, not just Play",
+            compose.onAllNodesWithTag("share-export").fetchSemanticsNodes().isNotEmpty()
+        )
         assertTrue("the file should exist at the destination", destination.exists() && destination.length() > 0)
         File(outDir, "export-result.txt").writeText(
             "percentages seen: ${seen.joinToString(", ")}\n" +
