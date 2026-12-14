@@ -162,9 +162,13 @@ class TimingSplitTest {
         capture("studio-split-after.png")
 
         compose.onNodeWithTag("undo").performClick()
+        // Wait for the line to be whole again, not merely for the extra row to
+        // be gone: undo applies its steps one at a time, so the row count drops
+        // before the times and the words are put back, and reading at that
+        // moment catches a half-undone line.
         compose.waitUntil(timeoutMillis = 10_000) {
             val now = runBlocking { Graph.database.segmentDao().forRun(runId) }
-            now.size == 1
+            now.size == 1 && now.single().endMs == 3_000L && now.single().englishText == line
         }
         val restored = runBlocking { Graph.database.segmentDao().forRun(runId) }.single()
         assertEquals("the original words come back", line, restored.englishText)
