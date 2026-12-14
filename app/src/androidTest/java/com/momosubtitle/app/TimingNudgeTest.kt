@@ -145,6 +145,15 @@ class TimingNudgeTest {
         // like the feature not working, so say which one it is.
         compose.onNodeWithTag("nudge-later").assertIsEnabled()
         compose.onNodeWithTag("nudge-later").performClick()
+        // Dump every line's times to a file as well as asserting: if the wrong
+        // row moved, the dump says so, and if nothing moved it says that too.
+        // Guessing between those two from a timeout is not worth another run.
+        Thread.sleep(1_000)
+        File(outDir, "timing-dump.txt").writeText(
+            runBlocking { Graph.database.segmentDao().forRun(runId) }
+                .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" } +
+                "\nundo depth: " + com.momosubtitle.feature.editor.EditHistory.depth(runId)
+        )
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs != before.startMs }
         val afterOne = secondLine()
         assertEquals("the start moved by a tenth of a second", before.startMs + 100, afterOne.startMs)
