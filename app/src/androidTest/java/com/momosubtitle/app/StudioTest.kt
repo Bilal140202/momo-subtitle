@@ -2,6 +2,10 @@ package com.momosubtitle.app
 
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -122,7 +126,17 @@ class StudioTest {
         compose.setContent {
             MomoSubtitleTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    EditorScreen(runId = runId, onBack = {})
+                    // The app puts every screen inside MomoNavHost's Scaffold, which
+                    // applies safeDrawingPadding. This composition had none, so on
+                    // API 35, where edge-to-edge is enforced, the header was drawn in
+                    // the status bar band and the frame showed "Subtitle Studio" under
+                    // the clock (run 49265090089, 1080x1920). On API 30 the platform
+                    // fitted the window for us, which is why the two legs disagreed
+                    // about the same screen. The frame is supposed to show what a
+                    // person sees, so it gets the same inset the app has.
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        EditorScreen(runId = runId, onBack = {})
+                    }
                 }
             }
         }

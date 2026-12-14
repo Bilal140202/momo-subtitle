@@ -64,6 +64,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -235,6 +237,11 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
         }
     }
 
+    // Below 360dp the three words leave the title column too narrow to read: on a
+    // 320dp phone the title ellipsised to nothing and the caption count to "3..."
+    // (frame from run 49265090089). Icons keep the screen's name and its actions.
+    val narrowHeader = LocalConfiguration.current.screenWidthDp < 360
+
     Column(Modifier.fillMaxSize()) {
         // The header must never grow taller than one line of text. On a 320dp-wide
         // screen the three actions leave the title column about 80dp, and an
@@ -272,21 +279,52 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(
-                onClick = { showStyle = true },
-                modifier = Modifier.testTag("style-open")
-            ) {
-                Text("Style", style = MaterialTheme.typography.labelLarge)
-            }
-            TextButton(
-                onClick = { showExport = true },
-                enabled = ordered.isNotEmpty(),
-                modifier = Modifier.testTag("export-open")
-            ) {
-                Text("Export", style = MaterialTheme.typography.labelLarge)
-            }
-            TextButton(onClick = { undo() }, enabled = undoDepth > 0) {
-                Text("Undo", style = MaterialTheme.typography.labelLarge)
+            if (narrowHeader) {
+                IconButton(
+                    onClick = { showStyle = true },
+                    modifier = Modifier.testTag("style-open")
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_style),
+                        contentDescription = "Style",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                IconButton(
+                    onClick = { showExport = true },
+                    enabled = ordered.isNotEmpty(),
+                    modifier = Modifier.testTag("export-open")
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_export),
+                        contentDescription = "Export",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                IconButton(onClick = { undo() }, enabled = undoDepth > 0) {
+                    Icon(
+                        painterResource(R.drawable.ic_undo),
+                        contentDescription = "Undo",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            } else {
+                TextButton(
+                    onClick = { showStyle = true },
+                    modifier = Modifier.testTag("style-open")
+                ) {
+                    Text("Style", style = MaterialTheme.typography.labelLarge)
+                }
+                TextButton(
+                    onClick = { showExport = true },
+                    enabled = ordered.isNotEmpty(),
+                    modifier = Modifier.testTag("export-open")
+                ) {
+                    Text("Export", style = MaterialTheme.typography.labelLarge)
+                }
+                TextButton(onClick = { undo() }, enabled = undoDepth > 0) {
+                    Text("Undo", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
 
