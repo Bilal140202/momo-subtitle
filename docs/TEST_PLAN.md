@@ -43,3 +43,32 @@
    manual inspection.
 4. Kill the process mid-run; reopen; resume; confirm chunk skip counts.
 5. Record RTF + RAM into `benchmark/reports/`.
+
+## A fixed build and a probe branch, dispatched together
+
+Three separate defects were caught by the same pattern on one night, and each was
+caught only because the fix was paired with a build that had the fix removed:
+
+- notification ids that collided between services, which left a finished export
+  next to a progress bar stuck at a full bar;
+- a test that identified notifications by id alone, so it passed for the wrong
+  reason while the export was still at 26%;
+- the Compose prefetcher asking Choreographer for a scheduler on a test thread
+  with no Looper, which reddened whichever test happened to recompose a lazy list.
+
+The pattern, for anything where the test is the only evidence:
+
+1. Write the test against the fixed build. It must pass.
+2. Push a branch with the fix removed - not the assertion removed, the fix.
+3. Dispatch the same test against both branches.
+4. The probe must fail, and fail on the leg the fix was for. A probe that comes
+   back green means the test does not reproduce the defect, and the fix is
+   unproven however green the fixed build looks.
+5. Keep the probe as a job rather than a branch somebody remembers to dispatch.
+   `.github/workflows/notification-probe.yml` does this by patching the ids back
+   to their colliding values and requiring the failure; if the probe ever passes,
+   that job goes red, which is the alarm.
+
+The reason this is worth the extra run: a test that has never failed is a test
+whose failure path is a guess. "Did we call cancel" and "did the shade end up
+right" are different questions, and only the second one is the product.
