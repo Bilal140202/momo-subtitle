@@ -1,5 +1,7 @@
 # Momo Subtitle privacy policy
 
+Effective date: 14 December 2026.
+
 Momo Subtitle runs on your phone. There is no account, no sign-in, and no server
 of ours that receives anything you make.
 
@@ -37,6 +39,14 @@ library itself is Google's software and is covered by Google's ML Kit terms.
 
 Momo is a general purpose tool and collects nothing from anyone, including
 children.
+
+## Contact
+
+The developer contact for Momo Subtitle is the developer email address shown on
+the app's Google Play listing. That address is not published yet, because the
+listing does not exist yet; when it does, this section will name it. Until then,
+questions and requests can go to the repository's issue tracker at
+github.com/Bilal140202/momo-subtitle/issues.
 
 ## Changes
 
