@@ -327,6 +327,13 @@ def capture_store_flow():
         if not tap_label("Export video with captions"):
             step("start export", False, "no start action on the export screen")
             return
+        # The export goes through the system save dialog, and nothing starts until
+        # SAVE is tapped: the first attempt photographed that dialog and called it
+        # the running export.
+        if tap_label("SAVE", attempts=6):
+            step("save dialog", True)
+        else:
+            step("save dialog", False, "the save dialog never offered SAVE")
         time.sleep(3)
         screencap("09-export-running.png")
         time.sleep(5)
@@ -340,6 +347,9 @@ def capture_store_flow():
         time.sleep(2)
         screencap("10-export-notification.png")
         adb("shell", "cmd", "statusbar", "collapse")
+        # The status bar icons were turned on for the shade; the finished frame is
+        # a clean one again.
+        demo_mode("notifications", visible="false")
         step("notification", True)
 
         deadline = time.time() + 240
