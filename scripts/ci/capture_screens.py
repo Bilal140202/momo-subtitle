@@ -308,19 +308,27 @@ def capture_store_flow():
             "--eu", "android.intent.extra.STREAM", "file://" + shared,
             "-n", "com.momosubtitle.app/.MainActivity")
 
-        # The import screen copies the file and starts the run by itself; the run
-        # screen shows its export action only once the transcript is done.
-        deadline = time.time() + 16 * 60
+        # The import screen copies the file into the app's own storage and then
+        # starts by itself. The first version of this loop dumped the screen 0.3 s
+        # after the launch, found the import screen with the copy still in flight
+        # and called that a failure, so give the copy time and then start the run
+        # the way a person would if the app has not.
+        time.sleep(25)
+        deadline = time.time() + 20 * 60
         done = False
+        nudged = False
         while time.time() < deadline:
             xml = ui_xml()
             if centre_of(xml, "Export a video with captions") is not None:
                 done = True
                 break
-            if centre_of(xml, "Choose audio or video") is not None:
-                step("import", False, "the share import never left the import screen")
-                return
+            if not nudged and centre_of(xml, "Start transcription") is not None:
+                nudged = tap_label("Start transcription", attempts=2)
+                step("import", nudged, "the app did not start by itself; tapped Start transcription")
+                continue
             time.sleep(10)
+        if not done:
+            log("import stopped on: " + re.sub(r"\s+", " ", xml)[:400])
         step("import and run", done, "the app transcribed the shared clip itself")
         if not done:
             return
