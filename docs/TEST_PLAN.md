@@ -43,3 +43,30 @@
    manual inspection.
 4. Kill the process mid-run; reopen; resume; confirm chunk skip counts.
 5. Record RTF + RAM into `benchmark/reports/`.
+
+## Settled questions — do not re-open without new evidence
+
+**Per-chunk translation on ML Kit works.** `LiveTranslationScreenTest` once
+failed with "Hindi appeared only after the run finished, not while it ran" on the
+mlkit leg and passed on opus-mt. That looked like an engine-specific product bug
+and was not one: the test polls the database every 2 seconds, and the clip it
+runs is a single 30-second chunk, so the per-chunk write and the end of the run
+can land inside the same poll. The evidence is `progress-hindi-live.txt`, which
+the test writes at the moment the first Hindi caption is seen and which now comes
+out with the emulator artifact (run 49205620739):
+
+    status at capture: TRANSCRIBING
+    0 | CAPTION: 11 नवंबर, 10:18 में से आधा | SPOKEN: 11月11日、10時18分の半
+
+The run was still transcribing with Hindi already on the first caption, on both
+the mlkit and opus-mt legs, and the test passed on both. If it fails again, read
+that file before touching the app: a failure with `status at capture: DONE` is
+the real thing, and a pass with TRANSCRIBING is this test doing its job.
+
+**Korean to English is not available offline.** The OPUS-MT release
+(`mt-models-v1`) publishes `ja-en` and `en-hi` only, and `TranslationModels.kt`
+catalogs exactly those. On a phone without Play services, Korean captions
+therefore stay Korean and the run ends PARTIAL. That is the model gap, not a
+translation bug, and `BilingualProofTest` failing on the opus-mt leg with "the
+caption line should be English" is it showing up. It goes green when a `ko-en`
+pair is published and cataloged.
