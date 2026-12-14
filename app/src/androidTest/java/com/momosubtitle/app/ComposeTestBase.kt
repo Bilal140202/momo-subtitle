@@ -26,6 +26,6 @@ abstract class ComposeTestBase {
 
     @Before
     fun giveTheTestThreadALooper() {
-        if (Looper.myLooper() == null) Looper.prepare()
+        // probe: the fix removed, to prove the test bites
     }
 }
