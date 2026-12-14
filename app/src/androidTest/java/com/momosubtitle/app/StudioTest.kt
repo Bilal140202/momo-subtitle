@@ -173,6 +173,20 @@ class StudioTest {
         // Leaving the field closes one undo step, and this same press starts
         // playback: the handler clears focus and then plays.
         compose.onNodeWithTag("play-pause").performClick()
+        // Before asserting, write down what the screen thinks it is doing: the undo
+        // step is missing and the cause could be the field never taking focus, the
+        // session snapshot never being taken, or the store not moving.
+        val diag = StringBuilder()
+        diag.appendLine("undo depth after play: ${EditHistory.depth(runId)}")
+        diag.appendLine("db text: " + runBlocking {
+            Graph.database.segmentDao().forRun(runId).joinToString(" | ") { "${it.seq}:${it.englishText}" }
+        })
+        val diagFile = File(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.filesDir,
+            "burnin/studio-undo-diag.txt"
+        )
+        diagFile.parentFile?.mkdirs()
+        diagFile.writeText(diag.toString())
         compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) > 0 }
 
         // Playback has to actually advance. The store shots are taken by seeking,
