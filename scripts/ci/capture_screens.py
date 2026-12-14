@@ -228,10 +228,36 @@ def demo_mode_on():
     demo_mode("battery", level="100", plugged="false")
     demo_mode("network", wifi="show", level="4")
     demo_mode("notifications", visible="false")
+    # The badge in the corner was the input method indicator for the emulator's
+    # physical keyboard. No frame types anything, so the keyboard goes away.
+    adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+    for ime in adb("shell", "ime", "list", "-s").stdout.split():
+        if ime.strip():
+            adb("shell", "ime", "disable", ime.strip())
 
 
 def demo_mode_off():
     demo_mode("exit")
+
+
+def dismiss_notifications_containing(needle):
+    """Swipe away a system notification that has no business in a store frame.
+
+    The emulator posts "AT Translated Set 2 keyboard configured" the first time
+    it sees a physical keyboard, and it sat under the app's own notification in
+    the shade frame.
+    """
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(2)
+    for _ in range(3):
+        point = centre_of_text_containing(ui_xml(), needle)
+        if point is None:
+            break
+        adb("shell", "input", "swipe", str(point[0]), str(point[1]),
+            str(max(10, point[0] - 500)), str(point[1]), "200")
+        time.sleep(1)
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(1)
 
 
 def centre_of_text_containing(xml, needle):
@@ -444,6 +470,7 @@ def capture_store_flow():
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(3)
         demo_mode("notifications", visible="true")
+        dismiss_notifications_containing("keyboard")
         adb("shell", "cmd", "statusbar", "expand-notifications")
         time.sleep(2)
         screencap("10-export-notification.png")
