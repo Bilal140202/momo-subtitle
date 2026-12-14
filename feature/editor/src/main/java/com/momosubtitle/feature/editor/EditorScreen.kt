@@ -832,8 +832,21 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                             // moment later. The seek moves the video; the pin
                             // keeps the field, the nudge buttons and Delete on
                             // the line the person actually touched.
+                            //
+                            // A tap also ends any typing session first. The field
+                            // used to go on showing the previous line's words while
+                            // the target moved to the tapped line, so the next
+                            // keystroke rewrote a line whose text was not on screen.
+                            // Committing here puts those words on the line they
+                            // belong to, and clearing focus lets the field follow
+                            // the tap.
+                            if (sessionBefore != null) commitSession()
+                            sessionBefore = null
+                            editingId = null
+                            fieldFocused = false
                             pinned = segment
                             exoPlayer.seekTo(segment.startMs)
+                            focusManager.clearFocus()
                         }
                 ) {
                     Row(Modifier.fillMaxWidth().padding(Spacing.md)) {
