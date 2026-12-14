@@ -265,17 +265,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Subtitle Studio",
+                    // On a 320dp phone this column is about 83dp wide and the full
+                    // name needs about 120, so the header reads "Studio" there: one
+                    // line, unambiguous inside the editor, with the launcher and the
+                    // store listing carrying "Momo Subtitle". Wrapping the name onto
+                    // two lines was tried and rejected: it looks broken and it eats
+                    // the height the cue rows need.
+                    if (narrowHeader) "Studio" else "Subtitle Studio",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    // On a 320dp phone this column is about 83dp wide. "Subtitle"
-                    // fits on one line and "Studio" is ellipsised away, so at that
-                    // width the name takes two lines instead of losing half of
-                    // itself. The subtitle is dropped there: it shares the column,
-                    // so removing it buys the title no horizontal room, and the cue
-                    // rows below already say how many captions there are.
-                    maxLines = if (narrowHeader) 2 else 1,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!narrowHeader) {
