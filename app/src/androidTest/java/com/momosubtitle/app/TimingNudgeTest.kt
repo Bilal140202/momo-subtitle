@@ -11,10 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.momosubtitle.core.common.Graph
@@ -144,37 +141,13 @@ class TimingNudgeTest {
         }
 
         val before = secondLine()
+        // A finger, and nothing else. No click action, no scroll-into-view: the
+        // nudge controls are supposed to be on screen already, and a press that
+        // only works through automation is the bug this test exists to catch.
         compose.onNodeWithTag("nudge-later").assertIsEnabled()
-
-        fun dump(tag: String) {
-            File(outDir, "timing-dump-$tag.txt").writeText(
-                runBlocking { Graph.database.segmentDao().forRun(runId) }
-                    .joinToString("\n") { "${it.englishText}: ${it.startMs}-${it.endMs}" } +
-                    "\nundo depth: " + com.momosubtitle.feature.editor.EditHistory.depth(runId)
-            )
-        }
-
-        // Two ways to press the same button, and a dump after each. A finger
-        // sends a touch; if a touch does nothing while the button's own click
-        // action works, then something is over the button rather than the
-        // button being broken - and that is a fact worth knowing instead of
-        // another guess.
-        // Shoot the card first: if the controls are below the fold of the
-        // scrolling area, the frame says so and so does the touch.
-        Thread.sleep(500)
-        capture("studio-before-nudge.png")
-
-        compose.onNodeWithTag("nudge-later").performScrollTo()
-        Thread.sleep(400)
         compose.onNodeWithTag("nudge-later").performClick()
-        Thread.sleep(1_500)
-        dump("touch")
-
-        compose.onNodeWithTag("nudge-later").performSemanticsAction(SemanticsActions.OnClick)
-        Thread.sleep(1_500)
-        dump("action")
-
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs != before.startMs }
+
         val afterOne = secondLine()
         assertEquals("the start moved by a tenth of a second", before.startMs + 100, afterOne.startMs)
         assertEquals("the end moved with it", before.endMs + 100, afterOne.endMs)
@@ -184,7 +157,7 @@ class TimingNudgeTest {
             afterOne.endMs - afterOne.startMs
         )
 
-        // A second tap acts on the same line, not on whatever the playhead is
+        // A second press acts on the same line, not on whatever the playhead is
         // now over.
         compose.onNodeWithTag("nudge-later").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs == afterOne.startMs + 100 }

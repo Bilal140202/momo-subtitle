@@ -505,6 +505,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 }
             }
 
+            }
+
             // ---- The line being spoken, editable in place ----
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -596,7 +598,6 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-            }
             }
         }
 
