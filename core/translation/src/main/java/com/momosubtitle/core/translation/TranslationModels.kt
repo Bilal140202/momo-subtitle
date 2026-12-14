@@ -84,23 +84,23 @@ object TranslationModels {
     )
 
     /**
-     * English to Hindi, built by the pair workflow. Both Hindi pairs now carry
-     * the export's own joint vocabulary and their own decoder start id, which is
-     * what the earlier attempts got wrong: a per-side vocabulary put every id on
-     * the wrong piece, and a borrowed start id (60715, which belongs to ja->en)
-     * started the decoder somewhere it does not begin.
+     * There is deliberately no English to Hindi direction here.
+     *
+     * OPUS en->hi produced Hindi that kept every content word and lost the
+     * grammar - "पहली बात मैं के बारे में पूछना चाहता हूँ सर्दियों लांच है." for "The
+     * first thing I want to ask about is the winter launch." - and it did so
+     * with the right vocabulary and the right decoder start id, on an engine
+     * that the hi->en direction proves works. That makes it the model, not the
+     * wiring. Hindi that reads right to someone who cannot read Hindi is worse
+     * than no Hindi at all, so where Play services are present the translator
+     * carries this direction, and where they are not the picker does not offer
+     * it.
+     *
+     * The path stays: the engine, the joint vocabulary and the per-pair start id
+     * are all still here, so bringing this back is an export and one record, not
+     * a rebuild. IndicTrans2's distilled pair is the candidate, and it is gated
+     * upstream - that is a licence decision for the owner, not a shortcut.
      */
-    val EN_HI = TranslationDirection(
-        id = "en-hi",
-        source = "en",
-        target = "hi",
-        encoder = file(TAG_V3, "en-hi", "encoder.onnx", 51_199_587, "d5f533ff44f4237856fac77ba24cd7c4db91b914e8f5c4bfaeca39c85618bd58"),
-        decoder = file(TAG_V3, "en-hi", "decoder.onnx", 89_785_806, "ac453f70926d78832691283949c806f957f9590df03b27911b211c0d9a953ff3"),
-        decoderWithPast = file(TAG_V3, "en-hi", "decoder_with_past.onnx", 86_535_688, "db52ab19bb0c8770d643db671448e6509f060b92c7e9549d11cf5633f13b2254"),
-        vocab = file(TAG_V3, "en-hi", "vocab.tsv", 1_004_873, "b975dff0e9c21856926f62a5af25695419697cc6802bfd81b4bdc773a507c15c"),
-        startToken = 61949L,
-        tag = TAG_V3
-    )
 
     val HI_EN = TranslationDirection(
         id = "hi-en",
@@ -114,7 +114,7 @@ object TranslationModels {
         tag = TAG_V3
     )
 
-    val directions: List<TranslationDirection> = listOf(JA_EN, EN_HI, HI_EN)
+    val directions: List<TranslationDirection> = listOf(JA_EN, HI_EN)
 
     private fun find(source: String, target: String): TranslationDirection? =
         directions.firstOrNull { it.source == source && it.target == target }

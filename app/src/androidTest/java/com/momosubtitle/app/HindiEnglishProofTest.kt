@@ -20,9 +20,11 @@ import java.io.File
  * and writes down the engine, the output, how long it took and what the engine
  * had to download to do it.
  *
- * Both directions are hard legs. If one of them cannot run - no model, no engine,
- * nothing returned - the run is red and the report says which leg and why. See
- * [ProofLegs]: a leg that never ran must never look like a leg that passed.
+ * Hindi to English is a hard leg: it has to translate, and the words have to be
+ * English. English to Hindi is a hard leg of a different kind: offline it must be
+ * honestly unavailable, with a message a person can act on, because the model we
+ * tried produced Hindi that kept the content words and lost the grammar. A leg
+ * that cannot run must never look like one that passed - see [ProofLegs].
  */
 @RunWith(AndroidJUnit4::class)
 class HindiEnglishProofTest {
@@ -37,7 +39,7 @@ class HindiEnglishProofTest {
         s.any { Character.UnicodeScript.of(it.code) == script }
 
     @Test
-    fun bothDirectionsTranslateOnThisPhone() {
+    fun hindiToEnglishTranslatesAndEnglishToHindiIsHonest() {
         val report = StringBuilder()
         report.appendLine("engine chosen for hi->en: ${Translation.choice(context, "hi", "en")}")
         report.appendLine("engine chosen for en->hi: ${Translation.choice(context, "en", "hi")}")
@@ -60,7 +62,7 @@ class HindiEnglishProofTest {
 
         val legs = listOf(
             runBlocking { leg(hindiLine, "hi", "en", Character.UnicodeScript.LATIN, report) },
-            runBlocking { leg(englishLine, "en", "hi", Character.UnicodeScript.DEVANAGARI, report) }
+            unavailableLeg("en", "hi", report)
         )
 
         report.appendLine()
@@ -75,6 +77,43 @@ class HindiEnglishProofTest {
         } finally {
             File(context.filesDir, "burnin/hindi-english-report.txt").writeText(report.toString())
         }
+    }
+
+    /**
+     * A direction that must not translate offline.
+     *
+     * Where Play services are present the translator serves it, and the leg
+     * records that. Where they are not, the offline engine has to refuse with a
+     * message rather than produce something: an empty caption would look like a
+     * quiet failure and Hindi that reads right to someone who cannot read it
+     * would look like success, and both are worse than "not available offline on
+     * this phone".
+     */
+    private fun unavailableLeg(source: String, target: String, report: StringBuilder): ProofLegs.Leg {
+        val label = "$source->$target"
+        val leg = ProofLegs.Leg("$label offline")
+        val chosen = Translation.choice(context, source, target)
+        report.appendLine("$label: this phone's engine is $chosen")
+        if (chosen != Translation.Engine.OPUS) {
+            leg.passed("served by $chosen on this phone, so offline is not the path here")
+            return leg
+        }
+        val route = runCatching { TranslationModels.route(source, target) }
+        if (route.isSuccess) {
+            leg.failed(
+                "the offline engine still offers $label (${route.getOrThrow().size} hop(s)) " +
+                    "after the direction was pulled for producing wrong Hindi"
+            )
+            return leg
+        }
+        val message = route.exceptionOrNull()?.message.orEmpty()
+        if (message.contains("no offline translation model", ignoreCase = true)) {
+            leg.passed("refused with a message a person can act on: $message")
+        } else {
+            leg.failed("refused, but not with the message the picker relies on: $message")
+        }
+        report.appendLine("$label refused: $message")
+        return leg
     }
 
     /**
