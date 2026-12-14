@@ -425,6 +425,22 @@ def capture_store_flow():
         screencap("09b-export-running-late.png")
         step("export running", True)
 
+        # The finished export is photographed while the app is still in front.
+        # Backgrounding it and coming back landed on Home, so the frame named
+        # "finished export" was Home again with the project card on it.
+        deadline = time.time() + 240
+        finished = False
+        while time.time() < deadline:
+            xml = ui_xml()
+            low = xml.lower()
+            if "saved" in low or "ready to play" in low or ">play<" in low:
+                finished = True
+                break
+            time.sleep(4)
+        screencap("11-export-finished.png")
+        dump_screen("11-export-finished")
+        step("finished export", finished, "the export screen said it was done")
+
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(3)
         demo_mode("notifications", visible="true")
@@ -432,26 +448,10 @@ def capture_store_flow():
         time.sleep(2)
         screencap("10-export-notification.png")
         adb("shell", "cmd", "statusbar", "collapse")
-        # The status bar icons were turned on for the shade; the finished frame is
-        # a clean one again.
+        # The status bar icons were turned on for the shade; the next frame is a
+        # clean one again.
         demo_mode("notifications", visible="false")
         step("notification", True)
-
-        deadline = time.time() + 240
-        finished = False
-        while time.time() < deadline:
-            adb("shell", "cmd", "statusbar", "expand-notifications")
-            time.sleep(1)
-            shade = ui_xml()
-            adb("shell", "cmd", "statusbar", "collapse")
-            if "Saved" in shade or "is ready" in shade.lower() or "Play" in shade:
-                finished = True
-                break
-            time.sleep(5)
-        adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
-        time.sleep(6)
-        screencap("11-export-finished.png")
-        step("finished export", finished, "waited for the notification to finish")
         return finished
     except Exception as exc:  # noqa: BLE001 - the log says why, the exit code says it failed
         log(f"store flow stopped: {exc}")
