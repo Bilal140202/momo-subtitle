@@ -21,4 +21,27 @@ object NotificationIds {
     const val EXPORT_DONE = 44
     const val MODEL_ONGOING = 45
     const val MODEL_DONE = 46
+
+    /**
+     * Channel names. A test that watches "the export channel" and a service that
+     * posts to "export" are two spellings of one fact, and a typo in either is a
+     * test that watches nothing.
+     */
+    const val CHANNEL_TRANSCRIPTION = "transcription"
+    const val CHANNEL_EXPORT = "export"
+    const val CHANNEL_DOWNLOADS = "downloads"
+
+    /**
+     * PendingIntent request codes. They only have to be distinct within a
+     * service, which is exactly why a bare number at the call site is how two of
+     * them end up the same.
+     */
+    const val REQUEST_CONTENT = 0
+    const val REQUEST_TRANSCRIPTION_PAUSE = 1
+    const val REQUEST_TRANSCRIPTION_RESUME = 2
+    const val REQUEST_TRANSCRIPTION_CANCEL = 3
+    const val REQUEST_MODEL_CANCEL = 4
+    const val REQUEST_EXPORT_OPEN = 11
+    const val REQUEST_EXPORT_CANCEL = 12
+    const val REQUEST_EXPORT_PLAY = 13
 }

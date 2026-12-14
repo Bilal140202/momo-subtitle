@@ -41,8 +41,8 @@ class ExportNotificationTest {
     private val target = instrumentation.targetContext
     private val manager by lazy { target.getSystemService(NotificationManager::class.java) }
 
-    private val downloadsChannel = "downloads"
-    private val exportChannel = "export"
+    private val downloadsChannel = NotificationIds.CHANNEL_DOWNLOADS
+    private val exportChannel = NotificationIds.CHANNEL_EXPORT
     private val standInTitle = "Model ready (stand-in)"
 
     @Before

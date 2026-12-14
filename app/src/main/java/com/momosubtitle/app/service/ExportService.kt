@@ -296,12 +296,12 @@ class ExportService : Service() {
     )
 
     companion object {
-        private const val CHANNEL_ID = "export"
+        private const val CHANNEL_ID = NotificationIds.CHANNEL_EXPORT
         private const val NOTIFICATION_ONGOING = NotificationIds.EXPORT_ONGOING
         private const val NOTIFICATION_DONE = NotificationIds.EXPORT_DONE
-        private const val REQUEST_OPEN = 11
-        private const val REQUEST_CANCEL = 12
-        private const val REQUEST_PLAY = 13
+        private const val REQUEST_OPEN = NotificationIds.REQUEST_EXPORT_OPEN
+        private const val REQUEST_CANCEL = NotificationIds.REQUEST_EXPORT_CANCEL
+        private const val REQUEST_PLAY = NotificationIds.REQUEST_EXPORT_PLAY
         private const val ACTION_CANCEL = "com.momosubtitle.action.CANCEL_EXPORT"
         private const val MAX_BURN_MILLIS = 6L * 60L * 60L * 1000L
 

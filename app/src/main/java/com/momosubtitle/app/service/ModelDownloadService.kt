@@ -210,7 +210,7 @@ class ModelDownloadService : Service() {
 
     private fun contentIntent() = android.app.PendingIntent.getActivity(
         this,
-        0,
+        NotificationIds.REQUEST_CONTENT,
         packageManager.getLaunchIntentForPackage(packageName),
         android.app.PendingIntent.FLAG_IMMUTABLE
     )
@@ -238,10 +238,10 @@ class ModelDownloadService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "downloads"
+        private const val CHANNEL_ID = NotificationIds.CHANNEL_DOWNLOADS
         private const val NOTIFICATION_ID = NotificationIds.MODEL_ONGOING
         private const val FINAL_NOTIFICATION_ID = NotificationIds.MODEL_DONE
-        private const val REQUEST_CANCEL = 4
+        private const val REQUEST_CANCEL = NotificationIds.REQUEST_MODEL_CANCEL
         private const val NOTIFY_INTERVAL_MS = 500L
         private const val EXTRA_MODEL_ID = "modelId"
         const val ACTION_START = "com.momosubtitle.action.DOWNLOAD_START"

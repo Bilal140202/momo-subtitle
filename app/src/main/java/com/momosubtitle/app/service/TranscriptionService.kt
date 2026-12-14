@@ -162,7 +162,7 @@ class TranscriptionService : Service() {
 
     private fun contentIntent(): PendingIntent = PendingIntent.getActivity(
         this,
-        0,
+        NotificationIds.REQUEST_CONTENT,
         Intent(this, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
@@ -238,11 +238,11 @@ class TranscriptionService : Service() {
 
     companion object {
         private val EMPTY_PROGRESS = RunProgress.of(null, 0, 0, 0, 0, 0f)
-        private const val CHANNEL_ID = "transcription"
+        private const val CHANNEL_ID = NotificationIds.CHANNEL_TRANSCRIPTION
         private const val NOTIFICATION_ID = NotificationIds.TRANSCRIPTION_ONGOING
-        private const val REQUEST_PAUSE = 1
-        private const val REQUEST_RESUME = 2
-        private const val REQUEST_CANCEL = 3
+        private const val REQUEST_PAUSE = NotificationIds.REQUEST_TRANSCRIPTION_PAUSE
+        private const val REQUEST_RESUME = NotificationIds.REQUEST_TRANSCRIPTION_RESUME
+        private const val REQUEST_CANCEL = NotificationIds.REQUEST_TRANSCRIPTION_CANCEL
         private const val EXTRA_RUN_ID = "runId"
         const val ACTION_START = "com.momosubtitle.action.START"
         const val ACTION_PAUSE = "com.momosubtitle.action.PAUSE"
