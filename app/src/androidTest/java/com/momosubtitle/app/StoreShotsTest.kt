@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +26,7 @@ import com.momosubtitle.core.ui.MomoSubtitleTheme
 import com.momosubtitle.feature.editor.EditorScreen
 import com.momosubtitle.feature.home.HomeScreen
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -202,17 +204,91 @@ class StoreShotsTest {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
+        // The preview box has to be the video's own shape, measured rather than
+        // eyeballed: the box ratio against the ratio read from the file itself.
+        assertPreviewMatchesFile(demo.title, expected = 720f / 1280f)
+
         // The player is already running when the screen opens here, so a press
-        // would pause it. Wait for the playhead to leave zero instead.
+        // would pause it. Wait until the playhead has actually left zero, then
+        // assert it: a frame at zero is a frame of the player's background.
         compose.waitUntil(timeoutMillis = 25_000) {
-            runCatching {
-                compose.onAllNodesWithText("0:00").fetchSemanticsNodes().isEmpty()
-            }.getOrDefault(false)
+            runCatching { playheadText() != "0:00" }.getOrDefault(false)
         }
+        assertTrue(
+            "the shot has to be taken mid-playback, playhead was ${playheadText()}",
+            playheadText() != "0:00"
+        )
         Thread.sleep(1_200)
         compose.waitForIdle()
         Thread.sleep(1_000)
         capture("store-studio.png")
+    }
+
+    /**
+     * A landscape file gets a wide box. The preview is adaptive, not always
+     * portrait: it takes whatever shape the file has, in both directions.
+     */
+    @Test
+    fun thePreviewTakesALandscapeVideoShape() {
+        val demo = Demo("store-landscape", "sample.mp4", "Landscape Clip.mp4", 4.0)
+        seed(demo, clipOnDisk(demo))
+        val runId = "${demo.id}-run"
+
+        hideNavigationBars(compose.activity)
+        compose.setContent {
+            MomoSubtitleTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    EditorScreen(runId = runId, onBack = {})
+                }
+            }
+        }
+        compose.waitUntil(timeoutMillis = 30_000) {
+            runCatching {
+                compose.onAllNodesWithTag("preview-box").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        assertPreviewMatchesFile(demo.title, expected = 640f / 360f)
+    }
+
+    /** The playhead as the screen draws it, e.g. "0:03". */
+    private fun playheadText(): String =
+        compose.onNodeWithTag("playhead").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
+            .joinToString("") { it.text }
+
+    /** The shape of the file itself, read from its own metadata. */
+    private fun fileAspect(file: File): Float {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val w = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+            )!!.toFloat()
+            val h = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+            )!!.toFloat()
+            val rotation = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+            )?.toIntOrNull() ?: 0
+            if (rotation % 180 == 90) h / w else w / h
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    /**
+     * The preview has to be true: the box it draws the video in, and the
+     * overlay it draws the caption on, are the video's own rectangle. If the box
+     * ratio and the file ratio disagree, the preview is promising an export the
+     * file will not match.
+     */
+    private fun assertPreviewMatchesFile(title: String, expected: Float) {
+        val clip = File(target.filesDir, title)
+        val fromFile = fileAspect(clip)
+        val bounds = compose.onNodeWithTag("preview-box").getBoundsInRoot()
+        val boxRatio = bounds.width.value / bounds.height.value
+        assertEquals("file ratio for $title", expected, fromFile, 0.02f)
+        assertEquals("preview box ratio for $title", fromFile, boxRatio, 0.03f)
     }
 
     /**

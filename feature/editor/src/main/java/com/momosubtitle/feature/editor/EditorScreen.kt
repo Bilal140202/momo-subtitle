@@ -1,5 +1,9 @@
 package com.momosubtitle.feature.editor
 
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -70,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.momosubtitle.core.common.Graph
@@ -88,7 +91,9 @@ import com.momosubtitle.core.ui.Motion
 import com.momosubtitle.core.ui.Slate500
 import com.momosubtitle.core.ui.Spacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Subtitle Studio: the video plays with the caption drawn exactly the way the
@@ -133,24 +138,16 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     // app was not made for them. The caption overlay is drawn at the size of
     // this box, so tying the box to the video keeps the preview true: what the
     // overlay shows here is what the export burns into the file.
-    var videoAspect by remember { mutableStateOf(16f / 9f) }
-    DisposableEffect(exoPlayer) {
-        val sizeListener = object : Player.Listener {
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                val w = videoSize.width
-                val h = videoSize.height
-                if (w > 0 && h > 0) {
-                    videoAspect = (w * videoSize.pixelWidthHeightRatio) / h
-                    android.util.Log.i(
-                        "MomoPreview",
-                        "videoSize w=$w h=$h ratio=${videoSize.pixelWidthHeightRatio} aspect=$videoAspect"
-                    )
-                }
-            }
-        }
-        exoPlayer.addListener(sizeListener)
-        onDispose { exoPlayer.removeListener(sizeListener) }
+    // The shape comes from the file, not from a view. A player surface reports
+    // the size of its container until it has something to show, and a layout
+    // that trusts that number ends up with a box that is not the video's.
+    var videoAspect by remember { mutableStateOf(0f) }
+    LaunchedEffect(project?.mediaUri) {
+        val mediaUri = project?.mediaUri ?: return@LaunchedEffect
+        videoAspect = withContext(Dispatchers.IO) { mediaAspect(context, mediaUri) }
+        android.util.Log.i("MomoPreview", "file mediaUri=$mediaUri aspect=$videoAspect")
     }
+    val previewAspect = if (videoAspect > 0f) videoAspect else 16f / 9f
     val listState = rememberLazyListState()
 
     val styleStore = remember { CaptionStyleStore(context) }
@@ -320,19 +317,20 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             val config = LocalConfiguration.current
             val widthLimit = config.screenWidthDp.dp - Spacing.xl * 2
             val heightLimit = config.screenHeightDp.dp * 0.5f
-            val previewWidth = if (widthLimit / videoAspect > heightLimit) {
-                heightLimit * videoAspect
+            val previewWidth = if (widthLimit / previewAspect > heightLimit) {
+                heightLimit * previewAspect
             } else {
                 widthLimit
             }
-            val previewHeight = previewWidth / videoAspect
+            val previewHeight = previewWidth / previewAspect
             android.util.Log.i(
                 "MomoPreview",
-                "box width=$previewWidth height=$previewHeight aspect=$videoAspect " +
+                "box width=$previewWidth height=$previewHeight aspect=$previewAspect " +
                     "widthLimit=$widthLimit heightLimit=$heightLimit"
             )
             Box(
                 Modifier
+                    .testTag("preview-box")
                     .width(previewWidth)
                     .height(previewHeight)
                     .align(Alignment.CenterHorizontally)
@@ -455,7 +453,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         Text(
                             TimeFormat.clock(positionMs),
                             style = MonoSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("playhead")
                         )
                         Text(
                             "  /  " + TimeFormat.clock(total),
@@ -680,5 +679,37 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             },
             onDismiss = { showExport = false }
         )
+    }
+}
+
+/**
+ * The video's own shape, read out of the file: width and height of the track,
+ * with the rotation applied, so a portrait clip that is stored landscape still
+ * reports the shape a person sees. Returns 0 when the file cannot be read.
+ */
+internal fun mediaAspect(context: Context, uriString: String): Float {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        val uri = Uri.parse(uriString)
+        if (uri.scheme == null || uri.scheme == "file") {
+            retriever.setDataSource(uri.path ?: uriString)
+        } else {
+            retriever.setDataSource(context, uri)
+        }
+        val w = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            ?.toIntOrNull() ?: 0
+        val h = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            ?.toIntOrNull() ?: 0
+        val rotation = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+            ?.toIntOrNull() ?: 0
+        val (width, height) = if (rotation % 180 == 90) h to w else w to h
+        if (width > 0 && height > 0) width.toFloat() / height else 0f
+    } catch (e: Exception) {
+        0f
+    } finally {
+        runCatching { retriever.release() }
     }
 }
