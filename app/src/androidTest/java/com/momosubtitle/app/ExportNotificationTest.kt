@@ -144,7 +144,21 @@ class ExportNotificationTest {
                     "ongoing=${ongoing(it.notification)} title=\"${title(it.notification)}\""
             )
         }
-        val exportOnes = after.filter { it.notification.channelId == exportChannel }
+        // The system posts a transient entry of its own on our channel while a
+        // foreground service is alive after its notification was replaced: id
+        // Integer.MAX_VALUE, no title, not ongoing. It is not the app's, it
+        // carries no words a person could read, and it goes when the process
+        // does. Everything the app posts has a title and one of our ids, so the
+        // count excludes exactly that entry and nothing else - and how many of
+        // them were there is written down rather than silently tolerated.
+        fun systemPlaceholder(n: StatusBarNotification) =
+            n.id == Int.MAX_VALUE && title(n.notification).isEmpty() && !ongoing(n.notification)
+        val exportOnes = after.filter {
+            it.notification.channelId == exportChannel && !systemPlaceholder(it)
+        }
+        val placeholders = after.count {
+            it.notification.channelId == exportChannel && systemPlaceholder(it)
+        }
         val leftOverProgress = after.filter {
             it.id == NotificationIds.EXPORT_ONGOING ||
                 (ongoing(it.notification) && it.notification.channelId == exportChannel)
@@ -155,6 +169,7 @@ class ExportNotificationTest {
         val standInTitleNow = standIn?.let { title(it.notification) }
 
         report.appendLine("export notifications left: ${exportOnes.size}")
+        report.appendLine("system placeholders on the export channel: $placeholders")
         report.appendLine("ongoing export notifications left: ${leftOverProgress.size}")
         report.appendLine("stand-in survived: ${standIn != null}, title now \"$standInTitleNow\"")
         File(outDir, "export-notification-report.txt").writeText(report.toString())
