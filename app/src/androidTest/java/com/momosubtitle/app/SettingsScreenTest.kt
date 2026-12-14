@@ -3,7 +3,11 @@ package com.momosubtitle.app
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,7 +31,7 @@ import java.io.File
 class SettingsScreenTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -90,7 +94,26 @@ class SettingsScreenTest {
         capture(outDir, "settings-light-privacy.png")
     }
 
+    /**
+     * Store art has to be the app, not the app plus the phone's buttons. Hiding
+     * the navigation bars here is the test driving the device, not a change to
+     * the app: the activity is the rule's own host.
+     */
+    private fun hideNavigationBar() {
+        compose.activity.runOnUiThread {
+            val controller = WindowInsetsControllerCompat(
+                compose.activity.window,
+                compose.activity.window.decorView
+            )
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        }
+        Thread.sleep(600)
+    }
+
     private fun render(dark: Boolean) {
+        hideNavigationBar()
         compose.setContent {
             MomoSubtitleTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) { SettingsScreen() }
