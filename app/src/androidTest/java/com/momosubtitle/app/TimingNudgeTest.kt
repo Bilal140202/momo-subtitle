@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -113,12 +114,24 @@ class TimingNudgeTest {
             }.getOrDefault(false)
         }
 
-        // Point the editor at the second line by tapping it.
+        // Point the editor at the second line by tapping it. The cue list shows
+        // the same words, so waiting on the text alone proves nothing about what
+        // the editor is pointed at: wait for the editing header, then check the
+        // field itself. The first run of this test waited on the text, the field
+        // was still on the first line, and the nudge buttons were disabled - a
+        // tap on a disabled button does nothing and the assertion timed out.
         compose.onAllNodesWithTag("cue-row")[1].performClick()
         compose.waitUntil(timeoutMillis = 20_000) {
             runCatching {
-                compose.onAllNodesWithText("Second line", substring = true)
+                compose.onAllNodesWithText("Editing", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onNodeWithTag("active-caption-field")
+                    .assertTextContains("Second line", substring = true)
+                true
             }.getOrDefault(false)
         }
 
