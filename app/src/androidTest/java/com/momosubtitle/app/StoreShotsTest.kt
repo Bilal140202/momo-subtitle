@@ -162,7 +162,9 @@ class StoreShotsTest {
                     SegmentEntity(
                         runId = runId,
                         seq = 0,
-                        startMs = 1_200,
+                        // A cue has to be live at the playhead the screen opens
+                        // on, or there is no caption overlay to photograph.
+                        startMs = 0,
                         endMs = 4_600,
                         englishText = "Send the money and the prize is yours.",
                         originalText = "\u092a\u0948\u0938\u0947 \u092d\u0947\u091c\u094b, \u0907\u0928\u093e\u092e \u092a\u0915\u094d\u0915\u093e \u0939\u0948",
@@ -190,16 +192,22 @@ class StoreShotsTest {
             }
         }
 
+        // Play first, then let the picture and the playhead both move: a shot
+        // taken at zero with the player paused is a shot of the player's
+        // background. The overlay only appears once a cue is live under the
+        // playhead, so this waits after the press, not before it.
+        compose.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                compose.onAllNodesWithTag("play-pause").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        compose.onNodeWithTag("play-pause").performClick()
+        Thread.sleep(2_500)
         compose.waitUntil(timeoutMillis = 30_000) {
             runCatching {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
-
-        // Play, then let the picture and the playhead both move: a shot taken at
-        // zero with the player paused is a shot of the player's background.
-        compose.onNodeWithTag("play-pause").performClick()
-        Thread.sleep(2_500)
         compose.waitForIdle()
         Thread.sleep(1_000)
         capture("store-studio.png")
