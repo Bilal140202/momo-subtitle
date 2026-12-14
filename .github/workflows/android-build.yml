@@ -218,7 +218,7 @@ jobs:
             # and make one real run with the app's own pipeline. The media store route
             # did not work on this image: the scan broadcast is a no-op since API 29,
             # so the clip never appeared and the import never happened.
-            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > store-run.log; fi
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; adb shell am instrument -w -r -e class com.momosubtitle.app.StoreRunTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > store-run.log; fi
             # The release APK goes back on after the library is emptied, so the frames
             # are the shipped app with exactly one finished project in it: the real
             # clip, imported through the app's own share intent and run to completion.

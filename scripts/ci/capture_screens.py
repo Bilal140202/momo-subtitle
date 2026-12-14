@@ -281,8 +281,8 @@ def capture_store_flow():
     try:
         demo_mode_on()
         # The library was emptied and one real run was made before this step, so
-        # the app holds exactly one project: the real clip, transcribed by the app
-        # itself. That is the Home frame, and the walk below opens it.
+        # the app holds exactly one project: English speech, transcribed by the
+        # app itself (StoreRunTest), so the captions read as English. That is the Home frame, and the walk below opens it.
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
         adb("shell", "am", "start", "-W", "-n", "com.momosubtitle.app/.MainActivity")
         time.sleep(8)
@@ -294,7 +294,7 @@ def capture_store_flow():
         # the Home pill in the bottom bar on the last run, which is why the walk
         # tapped the nav bar and stopped.
         home = ui_xml()
-        point = centre_of_text_containing(home, "japanese-speech")
+        point = centre_of_text_containing(home, "poem-reading")
         if point is None:
             point = first_clickable_below(home, top_fraction=0.25, bottom_fraction=0.80)
             step("open project", point is not None, "fell back to the first row")
