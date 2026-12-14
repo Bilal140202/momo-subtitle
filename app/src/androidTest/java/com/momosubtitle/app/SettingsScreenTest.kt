@@ -38,7 +38,7 @@ class SettingsScreenTest {
         capture(outDir, "settings-dark.png")
         // The screen scrolls: the top frame shows the pickers, this one shows the
         // long text groups at the bottom, which is where a wall of grey would hide.
-        compose.onNodeWithText("Caption language", substring = true).performScrollTo()
+        compose.onNodeWithText("Keep the spoken language", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-language.png")
         // The internet paragraphs live behind a door: open it and shoot it open,
@@ -47,8 +47,17 @@ class SettingsScreenTest {
         Thread.sleep(400)
         capture(outDir, "settings-dark-privacy.png")
         compose.onNodeWithText("How Momo uses the internet", substring = true).performClick()
-        Thread.sleep(600)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("The internet is used for one thing", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        Thread.sleep(400)
         capture(outDir, "settings-dark-internet.png")
+        assertTrue(
+            "the internet disclosure should open",
+            compose.onAllNodesWithText("The internet is used for one thing", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
         compose.onNodeWithText("Licences", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-dark-licences.png")
@@ -70,7 +79,7 @@ class SettingsScreenTest {
         val outDir = File(target.filesDir, "burnin").apply { mkdirs() }
         render(dark = false)
         capture(outDir, "settings-light.png")
-        compose.onNodeWithText("Caption language", substring = true).performScrollTo()
+        compose.onNodeWithText("Keep the spoken language", substring = true).performScrollTo()
         Thread.sleep(600)
         capture(outDir, "settings-light-language.png")
         compose.onNodeWithText("Privacy", substring = true).performScrollTo()
