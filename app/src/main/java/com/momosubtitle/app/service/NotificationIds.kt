@@ -17,8 +17,8 @@ package com.momosubtitle.app.service
 object NotificationIds {
     const val TRANSCRIPTION_ONGOING = 41
     const val TRANSCRIPTION_DONE = 42
-    const val EXPORT_ONGOING = 43
-    const val EXPORT_DONE = 44
-    const val MODEL_ONGOING = 45
-    const val MODEL_DONE = 46
+    const val EXPORT_ONGOING = 42
+    const val EXPORT_DONE = 43
+    const val MODEL_ONGOING = 42
+    const val MODEL_DONE = 43
 }
