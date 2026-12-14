@@ -141,6 +141,10 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 val h = videoSize.height
                 if (w > 0 && h > 0) {
                     videoAspect = (w * videoSize.pixelWidthHeightRatio) / h
+                    android.util.Log.i(
+                        "MomoPreview",
+                        "videoSize w=$w h=$h ratio=${videoSize.pixelWidthHeightRatio} aspect=$videoAspect"
+                    )
                 }
             }
         }
@@ -322,6 +326,11 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                 widthLimit
             }
             val previewHeight = previewWidth / videoAspect
+            android.util.Log.i(
+                "MomoPreview",
+                "box width=$previewWidth height=$previewHeight aspect=$videoAspect " +
+                    "widthLimit=$widthLimit heightLimit=$heightLimit"
+            )
             Box(
                 Modifier
                     .width(previewWidth)

@@ -202,7 +202,8 @@ class StoreShotsTest {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
-        compose.onNodeWithTag("play-pause").performClick()
+        // The player is already running when the screen opens here, so a press
+        // would pause it. Wait for the playhead to leave zero instead.
         compose.waitUntil(timeoutMillis = 25_000) {
             runCatching {
                 compose.onAllNodesWithText("0:00").fetchSemanticsNodes().isEmpty()
