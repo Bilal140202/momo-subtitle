@@ -208,7 +208,7 @@ jobs:
             adb shell settings put secure ui_night_mode 2
             adb install -r $(ls apk/app-universal-debug.apk 2>/dev/null | head -1)
             adb install -r $(ls apk/*androidTest*.apk 2>/dev/null | head -1)
-            adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > instrument.log 2>&1; echo "instrument exit=$?" >> instrument.log
+            adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS -e scout 1} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > instrument.log 2>&1; echo "instrument exit=$?" >> instrument.log
             adb shell am force-stop com.momosubtitle.app
             if [ "${{ matrix.translation }}" = "true" ]; then adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > translation-instrument.log 2>&1; echo "translation exit=$?" >> translation-instrument.log; else echo "no translation engine on this image; UI suite only" > translation-instrument.log; fi
             # The store frames of the studio, the export and the notification need a
