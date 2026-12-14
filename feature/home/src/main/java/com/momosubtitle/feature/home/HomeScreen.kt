@@ -22,9 +22,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -38,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +65,7 @@ import com.momosubtitle.core.database.ProjectEntity
 import com.momosubtitle.core.database.TranscriptionRunEntity
 import com.momosubtitle.core.media.Thumbnailer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.momosubtitle.core.ui.ErrRed
 import com.momosubtitle.core.ui.IndigoPrimary
@@ -92,6 +100,12 @@ fun HomeScreen(
         "${(totalSeconds / 60).toInt()} min"
     }
     val done = runs.count { it.status == RunStatus.DONE.name }
+
+    // Renaming and deleting a project. Both are things a person does to their
+    // own library, so they live on the card's own menu rather than in Settings.
+    val scope = rememberCoroutineScope()
+    var renaming by remember { mutableStateOf<ProjectEntity?>(null) }
+    var deleting by remember { mutableStateOf<ProjectEntity?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -239,10 +253,86 @@ fun HomeScreen(
                 project = project,
                 run = run,
                 onClick = { onOpenRun(run.id) },
-                onOpenStudio = { onOpenStudio(run.id) }
+                onOpenStudio = { onOpenStudio(run.id) },
+                onRename = { project?.let { renaming = it } },
+                onDelete = { project?.let { deleting = it } }
             )
         }
     }
+
+    val renameTarget = renaming
+    if (renameTarget != null) {
+        RenameProjectDialog(
+            initial = renameTarget.name,
+            onDismiss = { renaming = null },
+            onConfirm = { name ->
+                renaming = null
+                scope.launch { db.projectDao().rename(renameTarget.id, name) }
+            }
+        )
+    }
+
+    val deleteTarget = deleting
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this project?") },
+            text = {
+                Text(
+                    "\"${deleteTarget.name}\" and its subtitles come off this phone. " +
+                        "Your original video is not touched."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = null
+                        scope.launch { db.projectDao().deleteWithRuns(deleteTarget.id) }
+                    },
+                    modifier = Modifier.testTag("confirm-delete")
+                ) {
+                    Text("Delete", color = ErrRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text("Keep") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RenameProjectDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename project") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                label = { Text("Name") },
+                modifier = Modifier.fillMaxWidth().testTag("rename-field")
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(text.trim()) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.testTag("confirm-rename")
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
@@ -268,7 +358,9 @@ private fun ProjectCard(
     project: ProjectEntity?,
     run: TranscriptionRunEntity,
     onClick: () -> Unit,
-    onOpenStudio: () -> Unit
+    onOpenStudio: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
 ) {
     val title = project?.name ?: "Untitled project"
     val duration = TimeFormat.duration(project?.durationSec ?: 0.0)
@@ -318,6 +410,35 @@ private fun ProjectCard(
                         contentDescription = "Open in Studio",
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+            }
+            if (project != null) {
+                // Rename and delete live here. Until now a project could only
+                // be opened: a library of ten videos had no way to lose one.
+                var menu by remember(project.id) { mutableStateOf(false) }
+                Box {
+                    IconButton(
+                        onClick = { menu = true },
+                        modifier = Modifier.testTag("project-menu")
+                    ) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = "Project actions",
+                            tint = Slate400
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = { menu = false; onRename() },
+                            modifier = Modifier.testTag("rename-project")
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            onClick = { menu = false; onDelete() },
+                            modifier = Modifier.testTag("delete-project")
+                        )
+                    }
                 }
             }
         }

@@ -95,6 +95,36 @@ interface ProjectDao {
 
     @Query("SELECT * FROM projects WHERE id = :id")
     suspend fun get(id: String): ProjectEntity?
+
+    @Query("UPDATE projects SET name = :name WHERE id = :id")
+    suspend fun rename(id: String, name: String)
+
+    @Query("DELETE FROM segments WHERE runId IN (SELECT id FROM runs WHERE projectId = :projectId)")
+    suspend fun deleteSegmentsOf(projectId: String)
+
+    @Query("DELETE FROM chunks WHERE runId IN (SELECT id FROM runs WHERE projectId = :projectId)")
+    suspend fun deleteChunksOf(projectId: String)
+
+    @Query("DELETE FROM runs WHERE projectId = :projectId")
+    suspend fun deleteRunsOf(projectId: String)
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun delete(id: String)
+
+    /**
+     * Removing a project takes its runs, chunks and caption lines with it, in
+     * one transaction: a half-deleted project would leave runs pointing at a
+     * project that is gone, and the caption lines of those runs would keep
+     * counting towards the library totals. The source video is not ours to
+     * delete - it stays wherever the person picked it from.
+     */
+    @Transaction
+    suspend fun deleteWithRuns(projectId: String) {
+        deleteSegmentsOf(projectId)
+        deleteChunksOf(projectId)
+        deleteRunsOf(projectId)
+        delete(projectId)
+    }
 }
 
 @Dao
