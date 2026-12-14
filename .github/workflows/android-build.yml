@@ -95,7 +95,7 @@ jobs:
             ABI=$(basename "$APK" .apk | sed 's/^app-//; s/-release$//')
             echo "== $ABI"
             "$BT/apksigner" verify --print-certs "$APK"
-            "$BT/aapt2" dump badging "$APK" | head -3
+            "$BT/aapt2" dump badging "$APK" | head -3 || true
             cp "$APK" "momo-subtitle-$VERSION-$ABI-release.apk"
           done
           ls -l momo-subtitle-*-release.apk
@@ -208,9 +208,9 @@ jobs:
             adb shell settings put secure ui_night_mode 2
             adb install -r $(ls apk/app-universal-debug.apk 2>/dev/null | head -1)
             adb install -r $(ls apk/*androidTest*.apk 2>/dev/null | head -1)
-            adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            adb shell am instrument -w -r ${ONLY_CLASS:+-e class $ONLY_CLASS} ${ONLY_CLASS:--e notClass com.momosubtitle.app.TranslationTest} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > instrument.log 2>&1; echo "instrument exit=$?" >> instrument.log
             adb shell am force-stop com.momosubtitle.app
-            if [ "${{ matrix.translation }}" = "true" ]; then adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner | tee translation-instrument.log; else echo "no translation engine on this image; UI suite only" > translation-instrument.log; fi
+            if [ "${{ matrix.translation }}" = "true" ]; then adb shell am instrument -w -r -e class com.momosubtitle.app.TranslationTest -e engine ${{ matrix.engine }} com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > translation-instrument.log 2>&1; echo "translation exit=$?" >> translation-instrument.log; else echo "no translation engine on this image; UI suite only" > translation-instrument.log; fi
             # The store frames of the studio, the export and the notification need a
             # project with captions, which the suite leaves behind. The release APK
             # goes back on first so the frames are the shipped app, not the debug one.
@@ -218,11 +218,11 @@ jobs:
             # and make one real run with the app's own pipeline. The media store route
             # did not work on this image: the scan broadcast is a no-op since API 29,
             # so the clip never appeared and the import never happened.
-            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; adb shell am instrument -w -r -e class com.momosubtitle.app.StoreSetupTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > store-run.log; fi
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb shell am force-stop com.momosubtitle.app; adb shell run-as com.momosubtitle.app rm -f databases/momo-subtitle.db databases/momo-subtitle.db-wal databases/momo-subtitle.db-shm; adb shell am instrument -w -r -e class com.momosubtitle.app.StoreSetupTest com.momosubtitle.app.test/androidx.test.runner.AndroidJUnitRunner > store-run.log 2>&1; echo "store-run exit=$?" >> store-run.log; fi
             # The release APK goes back on after the library is emptied, so the frames
             # are the shipped app with exactly one finished project in it: the real
             # clip, imported through the app's own share intent and run to completion.
-            if [ "${{ matrix.api-level }}" = "35" ]; then adb install -r $(ls apk/momo-subtitle-*universal-release.apk 2>/dev/null | head -1) && python3 scripts/ci/capture_screens.py screenshots --store-only; fi
+            if [ "${{ matrix.api-level }}" = "35" ]; then adb install -r $(ls apk/momo-subtitle-*universal-release.apk 2>/dev/null | head -1) && python3 scripts/ci/capture_screens.py screenshots --store-only || echo "::error::the store frames were not captured (see screenshots/store-flow.log)"; fi
             mkdir -p artifacts/burnin
             # A file that is not on the device must not arrive as a file: the redirect
             # used to turn the "No such file" text into a .png, so a missing frame
@@ -247,6 +247,7 @@ jobs:
             # suite, a failing test exited the script before the burnin files were
             # pulled off the emulator, so the evidence that says WHY died with the
             # device. The job still fails; it just fails after collecting.
+            if [ "${{ matrix.api-level }}" = "35" ]; then grep -qE "OK \(1 test\)" store-run.log || (echo "::error::StoreSetupTest did not pass, so the store walk has no model"; adb logcat -d | tail -200; exit 1); fi
             grep -qE "OK \([0-9]+ tests?\)" instrument.log || (echo "::error::the UI tests did not pass"; adb logcat -d | tail -200; exit 1)
 
       - name: Upload what the emulator produced

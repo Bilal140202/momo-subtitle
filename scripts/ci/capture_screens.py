@@ -347,8 +347,16 @@ def capture_store_flow():
                 "-d", "file:///sdcard/Download/poem-reading.mp4")
             time.sleep(5)
             row = clip_row()
-        shared = ("content://media/external/video/media/" + row) if row \
-            else "file:///sdcard/Download/poem-reading.mp4"
+        if row is not None:
+            shared = "content://media/external/video/media/" + row
+        else:
+            # The media store has no row for it, and the app cannot read a path in
+            # Download under scoped storage. Its own external media directory is
+            # readable by the app with no permission, and adb can write there.
+            shared = "/sdcard/Android/media/com.momosubtitle.app/poem-reading.mp4"
+            adb("shell", "mkdir", "-p", "/sdcard/Android/media/com.momosubtitle.app")
+            adb("push", clip, shared)
+            shared = "file://" + shared
         log("handing the app: " + shared)
         for permission in ("android.permission.POST_NOTIFICATIONS",
                            "android.permission.READ_MEDIA_VIDEO"):
@@ -388,7 +396,7 @@ def capture_store_flow():
             dump_screen("06-import-stuck")
         step("import and run", done, "the app transcribed the shared clip itself")
         if not done:
-            return
+            return False
         time.sleep(3)
         screencap("06-run-finished.png")
         dump_screen("06-run")
@@ -396,14 +404,14 @@ def capture_store_flow():
 
         if not tap_label("Export a video with captions"):
             step("export screen", False, "no export action on the run screen")
-            return
+            return False
         time.sleep(5)
         screencap("08-export-screen.png")
         step("export screen", True)
 
         if not tap_label("Export video with captions"):
             step("start export", False, "no start action on the export screen")
-            return
+            return False
         # The export goes through the system save dialog, and nothing starts until
         # SAVE is tapped: an earlier attempt photographed that dialog and called
         # it the running export.
@@ -444,8 +452,10 @@ def capture_store_flow():
         time.sleep(6)
         screencap("11-export-finished.png")
         step("finished export", finished, "waited for the notification to finish")
-    except Exception as exc:  # noqa: BLE001 - never fail the run over a screenshot
+        return finished
+    except Exception as exc:  # noqa: BLE001 - the log says why, the exit code says it failed
         log(f"store flow stopped: {exc}")
+        return False
     finally:
         try:
             shoot_home()
@@ -508,6 +518,8 @@ if __name__ == "__main__":
     # captions in the database and therefore cannot run before the suite.
     if "--store-only" in sys.argv:
         os.makedirs(OUT, exist_ok=True)
-        capture_store_flow()
+        # The frames are a deliverable, not decoration: a walk that did not take
+        # them has to fail the step, or the run goes green with no store frames.
+        sys.exit(0 if capture_store_flow() else 1)
     else:
         main()
