@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -258,7 +257,17 @@ private fun ProjectCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.lg, vertical = Spacing.xs)
-            .clickable(onClick = onClick),
+            // The card is the way in. It used to carry a pencil that went to the
+            // Studio as well, which spent a control slot on the same destination
+            // the card already goes to - and on a 320 dp phone that slot came
+            // out of the project's name.
+            .clickable {
+                if (run.status == RunStatus.DONE.name || run.status == RunStatus.PARTIAL.name) {
+                    onOpenStudio()
+                } else {
+                    onClick()
+                }
+            },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -290,16 +299,6 @@ private fun ProjectCard(
                 Spacer(Modifier.height(6.dp))
                 StatusTag(run)
             }
-            if (run.status == RunStatus.DONE.name || run.status == RunStatus.PARTIAL.name) {
-                IconButton(
-                    onClick = onOpenStudio,
-                    modifier = Modifier.testTag("open-studio")
-                ) {
-                    Icon(
-                        Icons.Filled.Edit,
-                        contentDescription = "Open in Studio",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }
