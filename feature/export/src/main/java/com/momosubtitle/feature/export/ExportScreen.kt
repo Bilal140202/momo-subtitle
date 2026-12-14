@@ -1,6 +1,7 @@
 package com.momosubtitle.feature.export
 
 import android.Manifest
+import java.io.File
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -27,6 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.momosubtitle.core.media.Thumbnailer
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.export.ExportCue
 import com.momosubtitle.core.common.export.ExportJob
@@ -49,6 +55,8 @@ import com.momosubtitle.core.subtitles.Cue
 import com.momosubtitle.core.ui.Radius
 import com.momosubtitle.core.ui.Spacing
 import com.momosubtitle.core.ui.TallyAmber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** A video quality to write, with the bitrate it aims at. */
@@ -165,6 +173,7 @@ fun ExportScreen(
             job.savedName != null -> DoneExport(
                 name = job.savedName!!,
                 uri = job.savedUri?.let(Uri::parse),
+                captions = cues.size,
                 onAnother = { ExportJob.reset() }
             )
 
@@ -289,11 +298,60 @@ private fun RunningExport(
 }
 
 @Composable
-private fun DoneExport(name: String, uri: Uri?, onAnother: () -> Unit) {
+private fun DoneExport(name: String, uri: Uri?, captions: Int, onAnother: () -> Unit) {
     val context = LocalContext.current
+    // The payoff of this screen is a file with captions burned into it, so the
+    // screen shows the file: its own first frame, how big it is, how many
+    // captions went in. A line of text saying "saved" does not show anybody
+    // what they got.
+    var poster by remember(uri) { mutableStateOf<File?>(null) }
+    var bytes by remember(uri) { mutableStateOf(0L) }
+    LaunchedEffect(uri) {
+        val media = uri ?: return@LaunchedEffect
+        bytes = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openFileDescriptor(media, "r")?.use { it.statSize }
+                    ?: File(media.path.orEmpty()).length()
+            }.getOrDefault(0L)
+        }
+        poster = Thumbnailer(context).poster("export-${name.hashCode()}", media.toString(), 0.0)
+    }
     Column {
-        Text("Saved $name", style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(Spacing.sm))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(Radius.card),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(width = 64.dp, height = 96.dp)
+            ) {
+                val frame = poster
+                if (frame != null) {
+                    Image(
+                        bitmap = remember(frame) {
+                            android.graphics.BitmapFactory
+                                .decodeFile(frame.absolutePath)
+                                ?.asImageBitmap()
+                        } ?: ImageBitmap(1, 1),
+                        contentDescription = "First frame of the exported file",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            Spacer(Modifier.width(Spacing.md))
+            Column {
+                Text("Saved $name", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    listOfNotNull(
+                        if (captions > 0) "$captions caption${if (captions == 1) "" else "s"}" else null,
+                        if (bytes > 0) "%.1f MB".format(bytes / (1024.0 * 1024.0)) else null
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.md))
         Text(
             "The captions are on the frames, so the file plays anywhere.",
             style = MaterialTheme.typography.bodySmall,
