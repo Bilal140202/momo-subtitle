@@ -29,6 +29,9 @@ kotlin {
 }
 
 dependencies {
+    // Which caption languages can actually be produced, so the setting offers
+    // only the ones the app can keep.
+    implementation(project(":core:translation"))
     implementation(project(":core:common"))
     implementation(project(":core:models"))
     implementation(project(":core:speech"))

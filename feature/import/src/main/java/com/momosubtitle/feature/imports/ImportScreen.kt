@@ -102,9 +102,14 @@ fun ImportScreen(
     val modelRepo = remember { ModelRepository(context, Graph.settings) }
     var installed by remember { mutableStateOf(modelRepo.installedModels()) }
 
-    // The old setting stored a mode, not a language: "translate" meant English.
+    // The caption language is a setting now. An older build stored a mode rather
+    // than a language, so "transcribe" still means "keep the spoken language".
     LaunchedEffect(Unit) {
-        target = if (settings?.defaultMode == "transcribe") CaptionLanguages.NONE else "en"
+        target = when {
+            settings?.defaultMode == "transcribe" -> CaptionLanguages.NONE
+            !settings?.captionLanguage.isNullOrBlank() -> settings!!.captionLanguage
+            else -> "en"
+        }
     }
 
     // The model download runs in a foreground service, so the file can appear
@@ -143,6 +148,11 @@ fun ImportScreen(
         error = null
         scope.launch {
             try {
+                // What was picked here is what the next import starts on.
+                Graph.settings.setCaptionLanguage(target)
+                Graph.settings.setDefaultMode(
+                    if (CaptionLanguages.needsTranslation(target)) "translate" else "transcribe"
+                )
                 val runId = Graph.jobController.createAndStartRun(
                     ImportRequest(
                         mediaUri = uri.toString(),

@@ -105,6 +105,11 @@ class SettingsViewModel(
         state = state.copy(captionStyle = v)
     }
 
+    fun setCaptionLanguage(v: String) = viewModelScope.launch {
+        settings.setCaptionLanguage(v)
+        state = state.copy(captionLanguage = v)
+    }
+
     /** Only the app's own cache: working files for renders, nothing the user made. */
     fun clearCache() = viewModelScope.launch {
         val before = cacheBytes
@@ -277,6 +282,31 @@ fun SettingsScreen() {
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 "The export screen starts on this. You can change it for one file without changing this.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.height(Spacing.lg))
+            Text("Caption language", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                // Only the languages the app can actually produce, so the setting
+                // cannot promise a translation that has no model behind it.
+                com.momosubtitle.core.translation.TranslationModels.captionLanguages().forEach { lang ->
+                    FilterChip(
+                        selected = s.captionLanguage == lang.code,
+                        onClick = { vm.setCaptionLanguage(lang.code) },
+                        shape = MaterialTheme.shapes.small,
+                        label = { Text(lang.label) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "What the captions are written in. Import still lets you change it for one file, and that choice becomes the new default.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
