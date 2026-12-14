@@ -93,7 +93,7 @@ class SettingsScreenTest {
     private fun capture(dir: File, name: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
-        val bitmap: Bitmap? = runCatching { instrumentation.uiAutomation.takeScreenshot() }.getOrNull()
+        val bitmap: Bitmap? = runCatching { Harness.screenshot() }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return

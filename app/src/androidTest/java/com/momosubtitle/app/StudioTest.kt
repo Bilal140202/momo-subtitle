@@ -223,7 +223,7 @@ class StudioTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         Thread.sleep(400)
         val bitmap = runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            Harness.screenshot()
         }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
@@ -237,8 +237,7 @@ class StudioTest {
         // The studio test types into a caption field, so the keyboard is up and
         // covers half the screen. Back closes it without leaving the screen.
         runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .executeShellCommand("input keyevent 4").close()
+            Harness.shell("input keyevent 4")
         }
         Thread.sleep(600)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -247,7 +246,7 @@ class StudioTest {
         // one it must not take the process down with it. Asking for uiAutomation
         // twice in a run has thrown "UiAutomationService ... already registered".
         val bitmap = runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            Harness.screenshot()
         }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")

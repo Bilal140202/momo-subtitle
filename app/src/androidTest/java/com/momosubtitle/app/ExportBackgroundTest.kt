@@ -45,7 +45,7 @@ class ExportBackgroundTest {
     @Before
     fun allowNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            instrumentation.uiAutomation.grantRuntimePermission(
+            Harness.automation.grantRuntimePermission(
                 target.packageName,
                 Manifest.permission.POST_NOTIFICATIONS
             )
@@ -347,15 +347,11 @@ class ExportBackgroundTest {
         }
     }
 
-    private fun shell(command: String): String {
-        val fd: ParcelFileDescriptor =
-            instrumentation.uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().readText()
-    }
+    private fun shell(command: String): String = Harness.shell(command)
 
     private fun capture(dir: File, name: String) {
         instrumentation.waitForIdleSync()
-        val bitmap: Bitmap? = runCatching { instrumentation.uiAutomation.takeScreenshot() }.getOrNull()
+        val bitmap: Bitmap? = runCatching { Harness.screenshot() }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return

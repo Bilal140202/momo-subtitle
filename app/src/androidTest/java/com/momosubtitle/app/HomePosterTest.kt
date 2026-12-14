@@ -152,7 +152,7 @@ class HomePosterTest {
         val dir = File(target.filesDir, "burnin").apply { mkdirs() }
         instrumentation.waitForIdleSync()
         Thread.sleep(700)
-        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        val bitmap = Harness.screenshot()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
             return

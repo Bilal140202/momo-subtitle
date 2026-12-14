@@ -58,7 +58,7 @@ class ExportScreenTest {
         // The export runs in a foreground service now, and a permission dialog
         // in the middle of a capture run would block the test and prove nothing.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            instrumentation.uiAutomation.grantRuntimePermission(
+            Harness.automation.grantRuntimePermission(
                 target.packageName,
                 Manifest.permission.POST_NOTIFICATIONS
             )
@@ -174,7 +174,7 @@ class ExportScreenTest {
         // one it must not take the process down with it. Asking for uiAutomation
         // twice in a run has thrown "UiAutomationService ... already registered".
         val bitmap = runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            Harness.screenshot()
         }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")

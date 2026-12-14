@@ -181,7 +181,7 @@ class BilingualProofTest {
         // one it must not take the process down with it. Asking for uiAutomation
         // twice in a run has thrown "UiAutomationService ... already registered".
         val bitmap = runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            Harness.screenshot()
         }.getOrNull()
         if (bitmap == null) {
             File(dir, "$name.MISSING.txt").writeText("the emulator returned no screenshot")
