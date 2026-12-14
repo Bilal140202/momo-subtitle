@@ -144,6 +144,25 @@ def capture_themed_launcher():
         print(f"themed icon capture skipped: {exc}")
 
 
+def labels(xml):
+    """Every visible text and content description, for the log.
+
+    A walk that stops on a screen nobody described is a walk that has to be run
+    again to find out what happened; the labels are the description.
+    """
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return []
+    seen = []
+    for node in root.iter("node"):
+        for attr in ("text", "content-desc"):
+            value = (node.get(attr) or "").strip()
+            if value and value not in seen:
+                seen.append(value)
+    return seen
+
+
 def tap_label(label, by_description=False, attempts=4):
     """Tap the node with this label, retrying while the screen settles."""
     for _ in range(attempts):
@@ -304,8 +323,11 @@ def capture_store_flow():
         adb("shell", "pm", "grant", "com.momosubtitle.app",
             "android.permission.POST_NOTIFICATIONS")
         adb("shell", "am", "force-stop", "com.momosubtitle.app")
-        adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "video/mp4",
-            "--eu", "android.intent.extra.STREAM", "file://" + shared,
+        # Open with, not Share: the SEND extra goes through a Bundle cast the
+        # platform logs a ClassCastException for, while a VIEW intent carries the
+        # URI as the intent's own data and the app reads it the same way.
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW",
+            "-t", "video/mp4", "-d", "file://" + shared,
             "-n", "com.momosubtitle.app/.MainActivity")
 
         # The import screen copies the file into the app's own storage and then
@@ -317,18 +339,30 @@ def capture_store_flow():
         deadline = time.time() + 20 * 60
         done = False
         nudged = False
+        last_labels = None
         while time.time() < deadline:
             xml = ui_xml()
             if centre_of(xml, "Export a video with captions") is not None:
                 done = True
                 break
-            if not nudged and centre_of(xml, "Start transcription") is not None:
-                nudged = tap_label("Start transcription", attempts=2)
-                step("import", nudged, "the app did not start by itself; tapped Start transcription")
-                continue
+            shown = labels(xml)
+            if shown != last_labels:
+                last_labels = shown
+                log("on screen: " + " | ".join(shown[:14]))
+            if not nudged:
+                # Either the app starts by itself or it is waiting for a tap: a
+                # model it thinks is missing, or a file it has not started on.
+                for label in ("Start transcription", "Download the 57 MB model and start"):
+                    if centre_of(xml, label) is not None:
+                        nudged = tap_label(label, attempts=2)
+                        step("import", nudged, f"the app did not start by itself; tapped {label}")
+                        break
+                if nudged:
+                    continue
             time.sleep(10)
         if not done:
-            log("import stopped on: " + re.sub(r"\s+", " ", xml)[:400])
+            screencap("06-import-stuck.png")
+            dump_screen("06-import-stuck")
         step("import and run", done, "the app transcribed the shared clip itself")
         if not done:
             return
