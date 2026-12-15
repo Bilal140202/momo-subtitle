@@ -23,6 +23,9 @@ import java.io.File
 class ShareImportTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createEmptyComposeRule()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext

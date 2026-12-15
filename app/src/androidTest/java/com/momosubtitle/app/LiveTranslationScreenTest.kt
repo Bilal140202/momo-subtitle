@@ -31,6 +31,9 @@ import java.io.File
 class LiveTranslationScreenTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()

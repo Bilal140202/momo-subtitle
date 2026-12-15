@@ -42,6 +42,9 @@ import java.io.File
 class PrefetchFrameTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext

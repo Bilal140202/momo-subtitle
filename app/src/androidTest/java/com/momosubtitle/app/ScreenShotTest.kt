@@ -29,6 +29,9 @@ import java.io.File
 class ScreenShotTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test

@@ -17,6 +17,9 @@ import org.junit.Test
 class BurnInExportCardTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     @Test

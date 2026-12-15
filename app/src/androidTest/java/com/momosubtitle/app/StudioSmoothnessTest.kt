@@ -37,6 +37,9 @@ import java.io.File
 class StudioSmoothnessTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext

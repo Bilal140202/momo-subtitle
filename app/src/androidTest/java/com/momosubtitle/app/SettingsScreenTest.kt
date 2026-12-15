@@ -31,6 +31,9 @@ import java.io.File
 class SettingsScreenTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext

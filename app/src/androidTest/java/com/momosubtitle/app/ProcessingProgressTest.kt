@@ -29,6 +29,9 @@ import java.io.File
 class ProcessingProgressTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext

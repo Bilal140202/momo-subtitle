@@ -52,6 +52,9 @@ import java.util.concurrent.atomic.AtomicReference
 class HourLongRunTest {
 
     @get:Rule
+    val injectionGuard = InjectionGuard()
+
+    @get:Rule
     val compose = createComposeRule()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
