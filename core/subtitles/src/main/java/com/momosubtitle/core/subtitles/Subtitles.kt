@@ -59,9 +59,29 @@ object CueBuilder {
             }
             if (end - start > rules.maxDurationMs) end = start + rules.maxDurationMs
 
-            val lines = wrapText(s.text.trim(), rules)
-            if (lines.isEmpty()) continue
-            out += Cue(start, end, lines, s.originalText)
+            val pieces = wrapText(s.text.trim(), rules).chunked(rules.maxLines)
+            if (pieces.isEmpty() || pieces.first().isEmpty()) continue
+            if (pieces.size == 1) {
+                out += Cue(start, end, pieces.first(), s.originalText)
+            } else {
+                // A sentence too long for two lines becomes two cues rather than a
+                // truncated one. The time is shared by how much there is to read,
+                // each piece gets at least the minimum, and the last piece ends
+                // where the segment did.
+                val totalChars = pieces.sumOf { piece -> piece.sumOf { it.length } }.coerceAtLeast(1)
+                var cursor = start
+                pieces.forEachIndexed { index, piece ->
+                    val chars = piece.sumOf { it.length }
+                    val span = if (index == pieces.lastIndex) {
+                        end - cursor
+                    } else {
+                        ((end - start) * chars / totalChars).coerceAtLeast(rules.minDurationMs)
+                    }
+                    val pieceEnd = (cursor + span).coerceIn(cursor + 1, end)
+                    out += Cue(cursor, pieceEnd, piece, s.originalText)
+                    cursor = pieceEnd
+                }
+            }
         }
 
         // Merge tiny captions into their neighbour when the result still fits the rules.
@@ -111,18 +131,9 @@ object CueBuilder {
         }
         if (current.isNotEmpty()) lines += current.toString()
 
-        if (lines.size > rules.maxLines) {
-            // Truncation guard: keep the first lines, hard-split the remainder.
-            val kept = lines.take(rules.maxLines - 1).toMutableList()
-            val rest = lines.drop(rules.maxLines - 1).joinToString(" ")
-            var i = 0
-            while (i < rest.length && kept.size < rules.maxLines) {
-                val end = minOf(i + rules.maxCharsPerLine, rest.length)
-                kept += rest.substring(i, end)
-                i = end
-            }
-            return kept
-        }
+        // Every line is returned. A segment too long for the frame is split into
+        // several cues by build(), because cutting the words off - which is what
+        // this used to do - loses half a sentence and slices the last word in two.
         return lines
     }
 }

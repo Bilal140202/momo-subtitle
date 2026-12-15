@@ -16,13 +16,22 @@ class CueBuilderTest {
     }
 
     @Test
-    fun `long text wraps to two lines of max 42 chars`() {
+    fun `long text wraps inside the frame without losing a word`() {
+        // This used to assert one cue, because a sentence too long for two lines
+        // was cut down to fit - the words past the second line were dropped and
+        // the last one was sliced at the character limit. A viewer read half a
+        // sentence. The contract is now: as many cues as it takes, every line
+        // inside the frame, every word kept.
         val text = "The quick brown fox jumps over the lazy dog and then keeps running far away into the woods"
         val cues = CueBuilder.build(listOf(SubtitleSegment(0, 5000, text)))
-        assertEquals(1, cues.size)
-        val lines = cues[0].lines
-        assertTrue(lines.size <= rules.maxLines)
-        lines.forEach { assertTrue("line too long: $it", it.length <= rules.maxCharsPerLine) }
+        assertTrue(cues.isNotEmpty())
+        for (cue in cues) {
+            assertTrue(cue.lines.size <= rules.maxLines)
+            cue.lines.forEach { assertTrue("line too long: $it", it.length <= rules.maxCharsPerLine) }
+        }
+        val rebuilt = cues.joinToString(" ") { it.lines.joinToString(" ") }
+            .split(Regex("\\s+")).filter { it.isNotBlank() }
+        assertEquals(text.split(Regex("\\s+")), rebuilt)
     }
 
     @Test
