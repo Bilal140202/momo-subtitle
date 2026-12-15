@@ -99,12 +99,11 @@ class ReleaseModelTest {
         report.appendLine("first lines: $firstLines")
         File(outDir, "release-model-report.txt").writeText(report.toString())
         // A release APK is not debuggable, so `run-as` cannot read the app's own
-        // files back off the device. Write the same report where adb can reach it
-        // without run-as, so a release run leaves its evidence behind too.
-        runCatching {
-            val shared = File(target.getExternalFilesDir(null) ?: return@runCatching, "burnin")
-            shared.mkdirs()
-            File(shared, "release-model-report.txt").writeText(report.toString())
+        // files and on API 30 adb cannot read /sdcard/Android/data either: a file
+        // written on a release run is unreachable. logcat always is, so every line
+        // of the report goes there as well, tagged, and the workflow greps it out.
+        report.lineSequence().filter { it.isNotBlank() }.forEach {
+            android.util.Log.i("MomoReleaseModel", it)
         }
 
         assertEquals("the run has to finish, not stall", "DONE", status)

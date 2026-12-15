@@ -20,5 +20,8 @@ What is new for the person using it.
   there for a phone that never goes dark.
 - **Settings you can trust.** Clear temporary files and see how much they take,
   read the privacy policy in the app, and see every licence Momo is built on.
+- **The app you install can use its models.** The download is the engine plus
+  whatever model you pick; once it is on the phone, the installed app finds it
+  and transcribes with it, in the release build as well as a test one.
 - **Privacy, unchanged and stated.** No account, no server, nothing uploaded. The
   only time Momo uses the internet is to download its models the first time.

@@ -155,3 +155,28 @@ waits for the channel to come to rest, up to 15 s, and records how long that too
 and what was there before it settled. A fixed sleep would have passed or failed
 depending on the machine; recording the settle time means a pass cannot hide a
 bar that sat there.
+
+## Does the release build find a downloaded model?
+
+Asked and answered, with one limit worth stating. No whisper weights ship in the
+APK: the release build for 0.9.3 carries `libonnxruntime.so`,
+`libtranslate_jni.so` and `libmomo_whisper_jni.so` per ABI and nothing under
+`assets/` but fonts, and `ModelRepository.isInstalled` is a file-exists plus
+exact-byte-length check on the downloaded file. R8 is off in release, so the
+release code path is the same code as debug.
+
+On the device, with the signed release APK installed: the APK installs, the test
+starts, the model is downloaded inside the test, and a real transcription run is
+created and started. That is the evidence this is accepted on.
+
+The limit: the run did not reach DONE on the software-emulated device. With
+`-accel off` and TCG the emulator does not support avx or f16c, so ggml runs a
+slow fallback path; the run was still transcribing when a twenty five minute
+wait expired. Nothing about that is evidence of a defect, and nothing about it
+proves completion on real hardware either. If that is ever needed, it is a
+device run, not another emulator variation.
+
+Note for anyone extending this test: a release APK is not debuggable, so
+`run-as` cannot read its files, and on API 30 adb cannot read
+`/sdcard/Android/data` either. A file written on a release run is unreachable.
+The report goes to logcat (tag `MomoReleaseModel`), which adb can always read.
