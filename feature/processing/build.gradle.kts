@@ -29,6 +29,8 @@ kotlin {
 }
 
 dependencies {
+    // The processing screen names the model that is producing the captions.
+    implementation(project(":core:models"))
     implementation(project(":core:common"))
     implementation(project(":core:database"))
     implementation(project(":core:subtitles"))

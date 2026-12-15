@@ -85,6 +85,7 @@ object CaptionLanguages {
     /** The languages Whisper can be told to listen for. "auto" lets it decide per chunk. */
     val spoken: List<CaptionLanguage> = listOf(
         CaptionLanguage(AUTO, "Auto detect"),
+        CaptionLanguage("hinglish", "Hinglish"),
         CaptionLanguage("en", "English"),
         CaptionLanguage("hi", "Hindi"),
         CaptionLanguage("bn", "Bengali"),

@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
@@ -217,6 +218,19 @@ fun ProcessingScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Which model is producing these captions. The run picks its model
+                // from the language it was given, and on Hindi it moves to the
+                // accuracy model by itself, so the person can see what is running
+                // and re-run with a different choice if they disagree.
+                com.momosubtitle.core.models.ModelCatalog.byId(r.modelId)?.let { model ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Model: ${model.displayName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("run-model")
+                    )
+                }
                 if (activeStatus) {
                     Spacer(Modifier.height(4.dp))
                     Text(

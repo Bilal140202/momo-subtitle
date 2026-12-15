@@ -16,6 +16,7 @@ import com.momosubtitle.core.media.AudioExtractor
 import com.momosubtitle.core.media.WavFile
 import com.momosubtitle.core.models.ModelCatalog
 import com.momosubtitle.core.models.ModelRepository
+import com.momosubtitle.core.models.ModelRouting
 import com.momosubtitle.core.speech.WhisperEngine
 import com.momosubtitle.core.storage.MomoPaths
 import com.momosubtitle.core.translation.CaptionLanguages
@@ -229,10 +230,31 @@ class TranscriptionJobManager(
             bumpProgress(runId, 0, database.chunkDao().forRun(runId).size, 0, "Preparing chunks")
 
             // ---- Stage 3: model + engine ----
-            val spec = ModelCatalog.byId(run.modelId) ?: ModelCatalog.BASE_Q5_1
+            val requested = ModelCatalog.byId(run.modelId) ?: ModelCatalog.BASE_Q5_1
+            val installedIds = ModelCatalog.all
+                .filter { modelRepository.isInstalled(it) }
+                .map { it.id }
+                .toSet()
+            // The language decides the model where the default one cannot do the
+            // job: on real Hindi speech base wrote the transcript in the wrong
+            // script, while the accuracy model kept Devanagari. Base stays the
+            // default; only the languages it was measured to get wrong move, and
+            // the reason travels with the decision so the screen can say it.
+            val initial = ModelRouting.decide(
+                requestedLanguage = run.language,
+                detectedLanguage = null,
+                currentModelId = requested.id,
+                installedModelIds = installedIds
+            )
+            val spec = ModelCatalog.byId(initial.modelId) ?: requested
             val modelFile = modelRepository.fileFor(spec)
             require(modelRepository.isInstalled(spec)) {
                 "Model ${spec.displayName} is not installed — download it in the Models tab first"
+            }
+            if (spec.id != requested.id) {
+                // Written down on the run, so the library shows the model that
+                // actually produced these captions and a re-run is repeatable.
+                database.runDao().update(run.copy(modelId = spec.id))
             }
 
             setStatus(runId, RunStatus.TRANSCRIBING, "Loading ${spec.displayName}")
@@ -251,6 +273,10 @@ class TranscriptionJobManager(
                 // translation stage below. That is what makes the caption
                 // language a choice instead of a side effect.
                 val translate = false
+                // Hinglish is Hindi to the engine; the Roman script is a later
+                // step, not a different language.
+                val engineLanguage =
+                    if (run.language == ModelRouting.HINGLISH) "hi" else run.language
 
                 // ---- Stage 4: chunked inference with per-chunk checkpoints ----
                 val chunks = database.chunkDao().forRun(runId)
@@ -323,6 +349,47 @@ class TranscriptionJobManager(
                     }
                 }
 
+                // One probe chunk decides the model for the rest of the run.
+                // Whisper's language detection was right on every clip that was
+                // measured, including the ones where the default model wrote the
+                // words in the wrong script, so this costs one chunk of decode and
+                // never a second full pass.
+                if (run.language == CaptionLanguages.AUTO && spec.id == ModelCatalog.BASE_Q5_1.id) {
+                    val firstPending = chunks.firstOrNull { it.status != ChunkStatus.DONE.name }
+                    if (firstPending != null) {
+                        val probeWav = paths.chunkWav(project.id, firstPending.index)
+                        val probeMs = WavFile.sliceMono16k(
+                            wav, probeWav, firstPending.startMs, firstPending.endMs
+                        )
+                        if (probeMs > 0) {
+                            val probe = runCatching {
+                                whisper.transcribe(
+                                    probeWav.absolutePath, threads, translate, engineLanguage
+                                )
+                            }.getOrNull()
+                            val decided = ModelRouting.decide(
+                                requestedLanguage = run.language,
+                                detectedLanguage = probe?.language,
+                                currentModelId = spec.id,
+                                installedModelIds = installedIds
+                            )
+                            val better = ModelCatalog.byId(decided.modelId)
+                            if (decided.upgraded && better != null && modelRepository.isInstalled(better)) {
+                                whisper.close()
+                                whisper.open(modelRepository.fileFor(better).absolutePath)
+                                setStatus(
+                                    runId,
+                                    RunStatus.TRANSCRIBING,
+                                    "Using ${better.displayName}: ${decided.reason}"
+                                )
+                                database.runDao().get(runId)?.let { current ->
+                                    database.runDao().update(current.copy(modelId = better.id))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive() // checkpoint between chunks
                     if (chunk.status == ChunkStatus.DONE.name) continue
@@ -339,7 +406,7 @@ class TranscriptionJobManager(
                             chunkWav.absolutePath,
                             threads,
                             translate,
-                            run.language
+                            engineLanguage
                         )
                         // Whisper writes sound events (*beep*, *music*) into the
                         // transcript. They are dropped here, before anything is

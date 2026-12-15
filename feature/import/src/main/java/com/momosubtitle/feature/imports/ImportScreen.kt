@@ -512,7 +512,13 @@ fun ImportScreen(
                 }
             }
             GroupNote(
-                "Mixed-language interviews should stay on Auto detect: the language is re-detected for each piece."
+                if (language == "hinglish") {
+                    "Hinglish runs on the accuracy model, because the default one writes Hindi in the wrong " +
+                        "script. Captions are transliterated to Roman script, with English words left alone."
+                } else {
+                    "Mixed-language interviews should stay on Auto detect: the language is re-detected for each " +
+                        "piece, and the accuracy model takes over when it detects Hindi."
+                }
             )
         }
 
