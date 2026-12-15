@@ -210,6 +210,8 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
 
     var positionMs by remember { mutableStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
+    // Playback speed, so a line that goes by too fast can be caught and edited.
+    var playbackSpeed by remember { mutableStateOf(1f) }
     LaunchedEffect(Unit) {
         while (true) {
             val current = exoPlayer.currentPosition
@@ -665,6 +667,14 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
                         )
                     }
                 }
+                Spacer(Modifier.width(Spacing.sm))
+                PlaybackSpeedControl(
+                    speed = playbackSpeed,
+                    onSpeedChange = { chosen ->
+                        playbackSpeed = chosen
+                        exoPlayer.setPlaybackSpeed(chosen)
+                    }
+                )
                 Spacer(Modifier.width(Spacing.sm))
                 TextButton(onClick = { addLineHere() }, modifier = Modifier.testTag("add-line")) {
                     Text("Add line", style = MaterialTheme.typography.labelLarge)
