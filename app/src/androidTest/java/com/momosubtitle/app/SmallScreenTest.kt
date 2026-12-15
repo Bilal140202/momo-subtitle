@@ -103,7 +103,7 @@ class SmallScreenTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 60_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(60_000L)) {
             compose.onAllNodesWithContentDescription("Poster frame from the video")
                 .fetchSemanticsNodes().isNotEmpty()
         }

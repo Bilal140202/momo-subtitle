@@ -102,14 +102,14 @@ class EditorExportTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
 
         compose.onNodeWithTag("export-open").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("export-sheet").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)

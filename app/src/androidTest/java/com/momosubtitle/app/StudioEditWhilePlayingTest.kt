@@ -125,7 +125,7 @@ class StudioEditWhilePlayingTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
             }.getOrDefault(false)
@@ -133,28 +133,28 @@ class StudioEditWhilePlayingTest {
 
         // Type into the first line.
         compose.onAllNodesWithTag("cue-row")[0].performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("active-caption-field").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("active-caption-field").performTextClearance()
         compose.onNodeWithTag("active-caption-field").performTextInput("first words")
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             textOf(runId, 0) == "first words"
         }
 
         // Move the playhead to the second line with the field still open, then
         // type again. The first line's words must not follow the playhead.
         compose.onAllNodesWithTag("cue-row")[1].performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("active-caption-field").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("active-caption-field").performTextClearance()
         compose.onNodeWithTag("active-caption-field").performTextInput("second words")
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             textOf(runId, 1) == "second words"
         }
 
@@ -166,7 +166,7 @@ class StudioEditWhilePlayingTest {
         // Both edits have to be undoable: the write path and the undo snapshot
         // are the same session, and this is what was missing before.
         compose.onNodeWithTag("play-pause").performClick()
-        compose.waitUntil(timeoutMillis = 20_000) { EditHistory.depth(runId) > 0 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) { EditHistory.depth(runId) > 0 }
         assertTrue(
             "each edit needs an undo step, depth was ${EditHistory.depth(runId)}",
             EditHistory.depth(runId) >= 1

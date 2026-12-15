@@ -127,14 +127,14 @@ class StudioTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
             }.getOrDefault(false)
         }
 
         // The caption is drawn over the video by the export's own renderer.
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -143,13 +143,13 @@ class StudioTest {
         // Tapping a line seeks to it: the field follows the playhead, and no
         // dialog opens.
         compose.onAllNodesWithTag("cue-row")[1].performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText("Editing", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText("Second line in Hindi", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
@@ -164,7 +164,7 @@ class StudioTest {
         // Edit the line that is playing, in place.
         compose.onNodeWithTag("active-caption-field").performTextClearance()
         compose.onNodeWithTag("active-caption-field").performTextInput("Edited while it played")
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runBlocking {
                 Graph.database.segmentDao().forRun(runId)
                     .any { it.englishText == "Edited while it played" }
@@ -187,13 +187,13 @@ class StudioTest {
         )
         diagFile.parentFile?.mkdirs()
         diagFile.writeText(diag.toString())
-        compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) > 0 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) { EditHistory.depth(runId) > 0 }
 
         // Playback has to actually advance. The store shots are taken by seeking,
         // which is a different code path, so without this assertion a dead player
         // would pass every test and ship. Generous wait: a cold emulator takes a
         // while to put the first frames on screen.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching { playhead() != "0:00" }.getOrDefault(false)
         }
         assertNotEquals("the player must move the playhead", "0:00", playhead())
@@ -201,7 +201,7 @@ class StudioTest {
         // A line can be added at the playhead.
         val before = runBlocking { Graph.database.segmentDao().forRun(runId).size }
         compose.onNodeWithTag("add-line").performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runBlocking { Graph.database.segmentDao().forRun(runId).size } == before + 1
         }
 
@@ -209,7 +209,7 @@ class StudioTest {
         // in between: the stack is not owned by the composition.
         // The undo entry is written from a coroutine, so give it the same room
         // the database writes above get rather than reading it in the same breath.
-        compose.waitUntil(timeoutMillis = 10_000) { EditHistory.depth(runId) >= 2 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) { EditHistory.depth(runId) >= 2 }
         val depthAfterEdits = EditHistory.depth(runId)
         assertTrue("edits are recorded for undo (depth $depthAfterEdits)", depthAfterEdits >= 2)
 

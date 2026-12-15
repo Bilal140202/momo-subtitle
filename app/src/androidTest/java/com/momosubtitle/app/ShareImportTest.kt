@@ -46,14 +46,14 @@ class ShareImportTest {
         }
 
         ActivityScenario.launch<MainActivity>(intent).use {
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
                 runCatching {
                     compose.onAllNodesWithText("Import media", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
                 }.getOrDefault(false)
             }
             // The screen has to show the file that arrived, by name.
-            compose.waitUntil(timeoutMillis = 30_000) {
+            compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
                 runCatching {
                     compose.onAllNodesWithText("shared-demo.mp4", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()

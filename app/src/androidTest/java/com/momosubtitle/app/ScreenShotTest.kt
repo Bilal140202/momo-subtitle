@@ -50,7 +50,7 @@ class ScreenShotTest {
         // emulator the first frame can arrive after waitForIdle returns, and
         // asserting into an empty hierarchy reports "no compose hierarchies"
         // instead of the thing being tested.
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText("Choose audio or video")
                     .fetchSemanticsNodes().isNotEmpty()
@@ -141,7 +141,7 @@ class ScreenShotTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             compose.onAllNodesWithText("Open studio")
                 .fetchSemanticsNodes().isNotEmpty()
         }

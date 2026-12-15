@@ -53,7 +53,7 @@ class SettingsScreenTest {
         Thread.sleep(400)
         capture(outDir, "settings-dark-privacy.png")
         compose.onNodeWithText("How Momo uses the internet", substring = true).performClick()
-        compose.waitUntil(timeoutMillis = 5_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(5_000L)) {
             compose.onAllNodesWithText("The internet is used for one thing", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
         }

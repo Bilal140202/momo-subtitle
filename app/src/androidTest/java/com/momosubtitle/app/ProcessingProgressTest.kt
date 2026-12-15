@@ -113,7 +113,7 @@ class ProcessingProgressTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText(expect.first()).fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)

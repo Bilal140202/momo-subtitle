@@ -140,13 +140,13 @@ class StoreShotsTest {
 
         // Every tile has to be a real poster, not the fallback glyph: a frame
         // with a grey play triangle in it is a frame that says "broken".
-        compose.waitUntil(timeoutMillis = 60_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(60_000L)) {
             compose.onAllNodesWithContentDescription("Poster frame from the video")
                 .fetchSemanticsNodes().size >= demos.size
         }
         demos.forEach { demo ->
             val poster = Thumbnailer.posterFile(target, demo.id)
-            compose.waitUntil(timeoutMillis = 30_000) { poster.length() > 5_000 }
+            compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) { poster.length() > 5_000 }
             assertTrue("poster missing for ${demo.title}", poster.length() > 5_000)
         }
 
@@ -211,7 +211,7 @@ class StoreShotsTest {
         // once. The press has to start playback on its own: a screenshot taken
         // with the playhead on zero is a screenshot of the player's background,
         // and a press that only closes a text field would hide that.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("caption-overlay").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -225,7 +225,7 @@ class StoreShotsTest {
         // line, which puts the playhead at a real position on real footage and
         // shows that line's caption over it.
         compose.onAllNodesWithTag("cue-row")[1].performClick()
-        compose.waitUntil(timeoutMillis = 25_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(25_000L)) {
             runCatching { playheadText() != "0:00" }.getOrDefault(false)
         }
         assertTrue(
@@ -261,7 +261,7 @@ class StoreShotsTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("preview-box").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)

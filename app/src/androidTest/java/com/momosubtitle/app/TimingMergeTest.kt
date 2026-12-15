@@ -111,7 +111,7 @@ class TimingMergeTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
             }.getOrDefault(false)
@@ -125,7 +125,7 @@ class TimingMergeTest {
         capture("studio-merge-before.png")
 
         compose.onNodeWithTag("merge-next").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runBlocking { Graph.database.segmentDao().forRun(runId) }.size == 1
         }
 
@@ -138,12 +138,12 @@ class TimingMergeTest {
         // run of this test passed on the database and photographed a screen
         // that still had two rows in it, which is exactly the gap between a
         // feature that works and a screen that shows it working.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size == 1
             }.getOrDefault(false)
         }
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onAllNodesWithText(second, substring = true).fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -152,7 +152,7 @@ class TimingMergeTest {
         capture("studio-merge-after.png")
 
         compose.onNodeWithTag("undo").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             val now = runBlocking { Graph.database.segmentDao().forRun(runId) }
             now.size == 2 &&
                 now.any { it.englishText == first && it.startMs == 0L && it.endMs == 1_000L } &&

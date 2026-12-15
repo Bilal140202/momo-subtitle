@@ -104,7 +104,7 @@ class ProjectLibraryTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 60_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(60_000L)) {
             compose.onAllNodesWithContentDescription("Poster frame from the video")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -126,14 +126,14 @@ class ProjectLibraryTest {
         // closed - the animation had not started. Waiting on the node is the
         // difference between a picture of the thing and a picture of the
         // moment before it.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             compose.onAllNodesWithTag("rename-project").fetchSemanticsNodes().isNotEmpty()
         }
         Thread.sleep(500)
         capture("library-menu.png")
 
         compose.onNodeWithTag("delete-project").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             compose.onAllNodesWithText("Delete this project?").fetchSemanticsNodes().isNotEmpty()
         }
         Thread.sleep(500)
@@ -166,7 +166,7 @@ class ProjectLibraryTest {
         compose.onNodeWithTag("rename-field").performTextInput("Holiday cut")
         compose.onNodeWithTag("confirm-rename").performClick()
 
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             compose.onAllNodesWithText("Holiday cut").fetchSemanticsNodes().isNotEmpty()
         }
         val stored = runBlocking { Graph.database.projectDao().get("library-rename") }
@@ -189,18 +189,18 @@ class ProjectLibraryTest {
         compose.onNodeWithTag("delete-project").performClick()
         compose.onNodeWithTag("confirm-delete").performClick()
 
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runBlocking { Graph.database.projectDao().get("library-delete") } == null
         }
         assertNull(
             "the run went with the project",
             runBlocking { Graph.database.runDao().get("library-delete-run") }
         )
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             compose.onAllNodesWithText("Narrow Phone.mp4").fetchSemanticsNodes().isEmpty()
         }
         // The empty state comes back: no project, and the button that starts one.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             compose.onAllNodesWithText("Import a file").fetchSemanticsNodes().isNotEmpty()
         }
     }

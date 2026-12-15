@@ -106,7 +106,7 @@ class HomePosterTest {
             }
         }
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             compose.onAllNodesWithContentDescription("Poster frame from the video")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -115,7 +115,7 @@ class HomePosterTest {
         // patience the semantics got: asserting it in the same breath made this
         // fail on the slower emulators once another test was added to the suite.
         val poster = Thumbnailer.posterFile(target, projectId)
-        compose.waitUntil(timeoutMillis = 30_000) { poster.length() > 5_000 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) { poster.length() > 5_000 }
         assertTrue("the poster file should exist at ${poster.absolutePath}", poster.length() > 5_000)
         capture("home-thumb.png")
     }
@@ -144,7 +144,7 @@ class HomePosterTest {
         // 60 s, not 30: on a plain AVD with no hardware acceleration the poster
         // extraction and the first composition can together take longer than
         // half a minute, and a timeout there reads as a missing fallback.
-        compose.waitUntil(timeoutMillis = 60_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(60_000L)) {
             compose.onAllNodesWithContentDescription("No poster frame yet")
                 .fetchSemanticsNodes().isNotEmpty()
         }

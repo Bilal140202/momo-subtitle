@@ -109,7 +109,7 @@ class TimingNudgeTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().size >= 2
             }.getOrDefault(false)
@@ -122,13 +122,13 @@ class TimingNudgeTest {
         // was still on the first line, and the nudge buttons were disabled - a
         // tap on a disabled button does nothing and the assertion timed out.
         compose.onAllNodesWithTag("cue-row")[1].performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText("Editing", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
         }
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onNodeWithTag("active-caption-field")
                     .assertTextContains("Second line", substring = true)
@@ -146,7 +146,7 @@ class TimingNudgeTest {
         // only works through automation is the bug this test exists to catch.
         compose.onNodeWithTag("nudge-later").assertIsEnabled()
         compose.onNodeWithTag("nudge-later").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs != before.startMs }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) { secondLine().startMs != before.startMs }
 
         val afterOne = secondLine()
         assertEquals("the start moved by a tenth of a second", before.startMs + 100, afterOne.startMs)
@@ -160,13 +160,13 @@ class TimingNudgeTest {
         // A second press acts on the same line, not on whatever the playhead is
         // now over.
         compose.onNodeWithTag("nudge-later").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { secondLine().startMs == afterOne.startMs + 100 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) { secondLine().startMs == afterOne.startMs + 100 }
 
         // The card has to show the times the database holds, not the ones from
         // the press before. In the first frame of this screen the header read
         // 00:00:01,100 while the row was at 1,200, so this asserts the number
         // rather than trusting the picture.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onAllNodesWithText("00:00:01,200", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
@@ -177,12 +177,12 @@ class TimingNudgeTest {
         capture("studio-nudge.png")
 
         compose.onNodeWithTag("undo").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             val now = secondLine()
             now.startMs == afterOne.startMs && now.endMs == afterOne.endMs
         }
         compose.onNodeWithTag("undo").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             val now = secondLine()
             now.startMs == before.startMs && now.endMs == before.endMs
         }

@@ -110,7 +110,7 @@ class TimingSplitTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -129,8 +129,8 @@ class TimingSplitTest {
         // pressing play again while it is still starting would pause it.
         compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
-        compose.waitUntil(timeoutMillis = 60_000) { playheadSeconds() > 0 }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(60_000L)) { playheadSeconds() > 0 }
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
                 true
@@ -145,7 +145,7 @@ class TimingSplitTest {
         capture("studio-split-before.png")
 
         compose.onNodeWithTag("split-line").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runBlocking { Graph.database.segmentDao().forRun(runId) }.size == 2
         }
 
@@ -164,7 +164,7 @@ class TimingSplitTest {
         // half is the line under it and the field must hold the second half -
         // and the parent sentence must be gone from the screen entirely, because
         // typing into a field still holding it would rewrite both halves.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onNodeWithTag("active-caption-field")
                     .assertTextContains(second.englishText, substring = true)
@@ -181,7 +181,7 @@ class TimingSplitTest {
         // Selecting the first half shows the first half's own words, and the
         // selected row is scrolled into view rather than left behind the card.
         compose.onAllNodesWithTag("cue-row")[0].performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onNodeWithTag("active-caption-field")
                     .assertTextContains(first.englishText, substring = true)
@@ -189,7 +189,7 @@ class TimingSplitTest {
             }.getOrDefault(false)
         }
         // The row being edited has to be on screen, not just selected.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onAllNodesWithText(first.englishText, substring = true)
                     .fetchSemanticsNodes()
@@ -208,7 +208,7 @@ class TimingSplitTest {
         // be gone: undo applies its steps one at a time, so the row count drops
         // before the times and the words are put back, and reading at that
         // moment catches a half-undone line.
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             val now = runBlocking { Graph.database.segmentDao().forRun(runId) }
             now.size == 1 && now.single().endMs == 3_000L && now.single().englishText == line
         }
@@ -287,7 +287,7 @@ class TimingSplitTest {
                 }
             }
         }
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithTag("cue-row").fetchSemanticsNodes().isNotEmpty()
             }.getOrDefault(false)
@@ -303,7 +303,7 @@ class TimingSplitTest {
         // that will not start.
         compose.onNodeWithTag("play-pause").assertIsDisplayed()
         compose.onNodeWithTag("play-pause").performClick()
-        compose.waitUntil(timeoutMillis = 20_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(20_000L)) {
             runCatching {
                 compose.onAllNodesWithText("0:01", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
@@ -316,14 +316,14 @@ class TimingSplitTest {
         compose.onNodeWithTag("play-pause").performClick()
         Thread.sleep(400)
 
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runCatching {
                 compose.onNodeWithTag("split-line").assertIsEnabled()
                 true
             }.getOrDefault(false)
         }
         compose.onNodeWithTag("split-line").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(10_000L)) {
             runBlocking { Graph.database.segmentDao().forRun(runId) }.size == 2
         }
 
