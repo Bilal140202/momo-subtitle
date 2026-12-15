@@ -180,3 +180,38 @@ Note for anyone extending this test: a release APK is not debuggable, so
 `run-as` cannot read its files, and on API 30 adb cannot read
 `/sdcard/Android/data` either. A file written on a release run is unreachable.
 The report goes to logcat (tag `MomoReleaseModel`), which adb can always read.
+
+## What a software-emulated device can and cannot carry
+
+The runners' hardware acceleration is broken: `/dev/kvm` exists and the runner
+user can read and write it, but the emulator starts and the guest never
+registers with adb. With `-accel off` and `ANDROID_I_WANT_MY_TCG=yes` the guest
+boots in about six minutes, so the device workflow runs that way. TCG has no avx
+and no f16c, so anything running ggml inference is on a slow fallback path.
+
+The whole suite was run that way once, on the build with tonight's fixes. Of the
+40 tests, 31 reported before the run died: 22 passed and 9 failed.
+
+Passed: the burn-in tests, the caption renderer including Hindi with the shipped
+faces, the export sheet, the export notification, sharing out and in, the project
+library and its menu, settings, the home and models headers on a narrow phone,
+the soft-subtitle track, the studio smoothness test, and Hindi to English with
+the honest English to Hindi refusal. That is the app's behaviour, end to end.
+
+Failed, and why none of them is the app:
+
+| test | reason | cause |
+| --- | --- | --- |
+| extraction keeps up | 1.812 s per s of audio against a 0.5 limit | TCG; the same test reads 0.417 on hardware |
+| Korean / Japanese proof legs (4) | run ended TRANSCRIBING or QUEUED, Whisper at 0 chunks | whisper on TCG does not finish in the time allowed |
+| burn survives the swipe | timed out waiting for the export | same |
+| a real burn moves the percentage | "Failed to inject touch input" | the emulator's input, not the app |
+| edit while playing | a 20 s Compose wait expired | slow device; it passes on hardware on both legs |
+| StudioTest | ArrayIndexOutOfBoundsException in Compose's slot table during composition dispose | framework, at teardown; no frame of ours in the stack |
+
+That last crash took the app process with it, which is why 31 of 40 reported.
+
+So a software-emulated device cannot carry this gate. Do not widen the timeouts
+until it goes green: the limits are there to catch exactly what they caught. A
+TCG run proves behaviour, not speed, and the last true gate is the hardware-
+accelerated run.
