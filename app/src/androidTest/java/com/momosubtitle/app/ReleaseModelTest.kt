@@ -77,7 +77,10 @@ class ReleaseModelTest {
         }
         report.appendLine("run: $runId")
 
-        val deadline = System.currentTimeMillis() + 10 * 60_000
+        // Software emulation makes whisper crawl; the point of this test is that
+        // the release build finds and uses a downloaded model, not that the
+        // runner is fast, so wait long enough to see the run finish.
+        val deadline = System.currentTimeMillis() + 25 * 60_000
         var status = ""
         while (System.currentTimeMillis() < deadline) {
             status = runBlocking { Graph.database.runDao().get(runId)?.status }.orEmpty()
@@ -95,6 +98,14 @@ class ReleaseModelTest {
         report.appendLine("captions: $captions")
         report.appendLine("first lines: $firstLines")
         File(outDir, "release-model-report.txt").writeText(report.toString())
+        // A release APK is not debuggable, so `run-as` cannot read the app's own
+        // files back off the device. Write the same report where adb can reach it
+        // without run-as, so a release run leaves its evidence behind too.
+        runCatching {
+            val shared = File(target.getExternalFilesDir(null) ?: return@runCatching, "burnin")
+            shared.mkdirs()
+            File(shared, "release-model-report.txt").writeText(report.toString())
+        }
 
         assertEquals("the run has to finish, not stall", "DONE", status)
         assertTrue("a finished run must have captions, saw $captions", captions > 0)
