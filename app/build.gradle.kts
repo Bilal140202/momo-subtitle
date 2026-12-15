@@ -48,6 +48,14 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // The JVM studio test composes the real screen, so it needs the real
+            // resources (themes, strings) rather than the stub android.jar.
+            isIncludeAndroidResources = true
+        }
+    }
+
     defaultConfig {
         applicationId = "com.momosubtitle.app"
         minSdk = libs.versions.minSdk.get().toInt()
@@ -168,4 +176,17 @@ dependencies {
     androidTestImplementation(project(":core:translation"))
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.junit)
+
+    // The JVM studio test: same composition, no device. It exists to prove the
+    // editor's dispose path is clean (see TEST_PLAN.md); it is not a substitute
+    // for the device run, which is what proves the studio renders and plays.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
+    // The editor screen takes its player as a parameter, and the JVM test hands
+    // in a fake one that reports a state change when it is released.
+    testImplementation(libs.androidx.media3.common)
 }

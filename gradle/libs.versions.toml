@@ -18,6 +18,9 @@ onnxruntime = "1.20.0"
 junit = "4.13.2"
 testRunner = "1.6.2"
 testJunit = "1.2.1"
+# JVM test runner for the tests that need a composition but not a device.
+robolectric = "4.14.1"
+androidxTestCore = "1.6.1"
 
 # ---- Toolchain pins (AGENTS.md: never float versions) ----
 ndk = "27.2.12479018"
@@ -60,6 +63,8 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "testRunner" }
 androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref = "testJunit" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
