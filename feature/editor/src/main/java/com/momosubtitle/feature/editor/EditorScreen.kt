@@ -104,6 +104,45 @@ import kotlinx.coroutines.withContext
  * Every change is written straight to the database, and the undo stack lives in
  * [EditHistory], so leaving the screen and coming back does not lose it.
  */
+/**
+ * The player's duration as state, and the player's own lifetime: on dispose the
+ * listener is removed first and the player released second, in that order, from
+ * one effect.
+ *
+ * Split out of [EditorScreen] so a JVM test can drive the listener lifetime
+ * without a PlayerView. The crash this exists to prevent was a listener writing
+ * Compose state into a composition that was being disposed, and reproducing that
+ * needs a player that reports a state change when it is released - not a surface.
+ * Releasing the player in onDispose is what fired the callback, and the listener
+ * used to outlive the screen.
+ */
+@Composable
+fun TrackPlayerDuration(player: Player): Long {
+    var durationMs by remember { mutableStateOf(0L) }
+    LaunchedEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val d = runCatching { player.duration }.getOrDefault(0L)
+                if (d > 0) durationMs = d
+            }
+        }
+        player.addListener(listener)
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            // Order matters, and it is the whole point of this being one effect
+            // instead of two: the listener goes first, the player second.
+            // Releasing a player that still has our listener fires it into a
+            // composition that is being disposed, which is the teardown crash. With
+            // the release in its own DisposableEffect it ran first and the listener
+            // was still attached - measured, not assumed.
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    return durationMs
+}
+
 @Composable
 fun EditorScreen(runId: String, onBack: () -> Unit) {
     val db = Graph.database
@@ -122,27 +161,7 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
 
     // The player's own duration, but only ever read where it is legal to read it.
-    var playerDurationMs by remember { mutableStateOf(0L) }
-    LaunchedEffect(exoPlayer) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                val d = runCatching { exoPlayer.duration }.getOrDefault(0L)
-                if (d > 0) playerDurationMs = d
-            }
-        }
-        exoPlayer.addListener(listener)
-        // The listener writes Compose state, and it used to outlive the screen.
-        // Releasing the player in onDispose fires a state change, the listener
-        // wrote playerDurationMs, and that write landed in a composition that was
-        // being disposed - which is where the slot-table crash at teardown came
-        // from. Removing it here means nothing of ours is listening by the time
-        // the composition goes.
-        try {
-            kotlinx.coroutines.awaitCancellation()
-        } finally {
-            exoPlayer.removeListener(listener)
-        }
-    }
+    val playerDurationMs = TrackPlayerDuration(exoPlayer)
 
     // The preview takes the shape of the video it is showing. A 9:16 short in a
     // 16:9 box sits in the middle of the frame with black pillars either side,
@@ -187,9 +206,6 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             exoPlayer.setMediaItem(MediaItem.fromUri(mediaUri))
             exoPlayer.prepare()
         }
-    }
-    DisposableEffect(Unit) {
-        onDispose { exoPlayer.release() }
     }
 
     var positionMs by remember { mutableStateOf(0L) }

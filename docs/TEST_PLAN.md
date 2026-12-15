@@ -215,3 +215,28 @@ So a software-emulated device cannot carry this gate. Do not widen the timeouts
 until it goes green: the limits are there to catch exactly what they caught. A
 TCG run proves behaviour, not speed, and the last true gate is the hardware-
 accelerated run.
+
+## The JVM studio test, and what it is allowed to say
+
+`StudioDisposeJvmTest` runs the editor's player binding on the JVM under
+Robolectric, with no device, no decoder and no surface. It exists for one
+question: when the editor screen goes away, is anything of ours still listening
+to the player?
+
+What it discriminates: the listener is removed before the player is released.
+That ordering is the whole bug. Releasing a player that still has our listener
+fires a playback-state change into a composition that is being disposed, which is
+the slot-table `ArrayIndexOutOfBoundsException` seen at teardown. The test fails
+when the release happens first (measured: with the listener left attached it
+reports "expected 0 but was 1") and passes when the order is right.
+
+What it does not say, and must not be quoted as saying:
+
+- that the studio renders, that a frame reaches the screen, or that video
+  decodes - there is no device here and no decoder;
+- that the teardown crash is reproduced and gone. The crash itself cannot be
+  reproduced on the JVM: a write after dispose does not throw there, so a test
+  that only looks for the crash passes either way. That is why this one asserts
+  the ordering instead.
+
+The device run remains the only thing that proves the studio renders and plays.
