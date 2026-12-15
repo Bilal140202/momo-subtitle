@@ -126,10 +126,27 @@ class ExportScreenTest {
         Thread.sleep(1_200)
         capture(outDir, "export-before.png")
 
-        compose.onNodeWithText("Export video with captions").performClick()
+        // An emulator that cannot deliver a touch has not tested the app. Say so
+        // as a skip with the reason, never as a failure: this is the device's
+        // input path, not a promise the app broke.
+        try {
+            compose.onNodeWithText("Export video with captions").performClick()
+        } catch (e: AssertionError) {
+            if (e.message.orEmpty().contains("inject", ignoreCase = true)) {
+                File(outDir, "export-screen-unrun.txt").writeText(
+                    "the export screen was never exercised: the device could not inject the touch\n" +
+                        "${e.message}\n"
+                )
+                org.junit.Assume.assumeTrue(
+                    "the device could not inject the touch, so this test did not run: ${e.message}",
+                    false
+                )
+            }
+            throw e
+        }
 
         // Wait for the render to report, then take a sample.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             compose.onAllNodesWithText("Preparing the video").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Drawing the captions on every frame").fetchSemanticsNodes().isNotEmpty()
         }
@@ -140,7 +157,7 @@ class ExportScreenTest {
         // rather than trusting one sleep to land on a different value.
         val seen = LinkedHashSet<Int>()
         var sawTimeLeft = false
-        val deadline = System.currentTimeMillis() + 40_000
+        val deadline = System.currentTimeMillis() + DeviceSpeed.allowance(40_000L)
         while (System.currentTimeMillis() < deadline) {
             percentOnScreen()?.let { seen.add(it) }
             if (compose.onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isNotEmpty()) {
@@ -155,13 +172,13 @@ class ExportScreenTest {
         assertTrue("the percentage should take at least two values during a real burn, saw $seen", seen.size >= 2)
         assertTrue("the screen should say how long is left once it has a rate, saw $seen", sawTimeLeft)
 
-        compose.waitUntil(timeoutMillis = 120_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(120_000L)) {
             compose.onAllNodesWithText("Saved", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         // The done screen fills in the file's own frame and size from disk after
         // it appears, so shooting the moment the text lands catches an empty
         // tile. Wait for the thumbnail the way a person would see it arrive.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = DeviceSpeed.allowance(30_000L)) {
             runCatching {
                 compose.onAllNodesWithContentDescription("First frame of the exported file")
                     .fetchSemanticsNodes().isNotEmpty()

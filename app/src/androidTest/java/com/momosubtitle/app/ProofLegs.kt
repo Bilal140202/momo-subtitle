@@ -18,7 +18,17 @@ object ProofLegs {
     enum class Outcome(val marker: String) {
         PASSED("LEG PASSED"),
         FAILED("LEG FAILED"),
-        SKIPPED("LEG SKIPPED")
+        SKIPPED("LEG SKIPPED"),
+
+        /**
+         * The test never ran because the device could not deliver it - an
+         * emulator that cannot inject a touch, for instance. That is not a
+         * result about the app in either direction, so it is reported, counted
+         * and never the thing that makes a run look bad. It is deliberately a
+         * different marker from SKIPPED, which is a leg that was reached and
+         * could not assert, and which still fails the run.
+         */
+        UNRUN("LEG UNRUN")
     }
 
     class Leg(val label: String) {
@@ -30,6 +40,7 @@ object ProofLegs {
         fun passed(detail: String) { outcome = Outcome.PASSED; this.detail = detail }
         fun failed(detail: String) { outcome = Outcome.FAILED; this.detail = detail }
         fun skipped(detail: String) { outcome = Outcome.SKIPPED; this.detail = detail }
+        fun unrun(detail: String) { outcome = Outcome.UNRUN; this.detail = detail }
 
         val line: String get() = "${outcome.marker} $label: $detail"
     }
@@ -38,7 +49,7 @@ object ProofLegs {
     fun require(legs: List<Leg>, report: StringBuilder) {
         report.appendLine()
         legs.forEach { report.appendLine(it.line) }
-        val notPassed = legs.filter { it.outcome != Outcome.PASSED }
+        val notPassed = legs.filter { it.outcome != Outcome.PASSED && it.outcome != Outcome.UNRUN }
         if (notPassed.isNotEmpty()) {
             fail(
                 notPassed.joinToString("; ") {

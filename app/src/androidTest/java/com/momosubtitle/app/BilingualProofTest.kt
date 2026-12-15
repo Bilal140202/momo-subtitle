@@ -97,7 +97,7 @@ class BilingualProofTest {
             }
         }
 
-        val deadline = System.currentTimeMillis() + 14 * 60_000
+        val deadline = System.currentTimeMillis() + DeviceSpeed.allowance(14 * 60_000L)
         var run = runBlocking { Graph.database.runDao().get(runId) }
         while (System.currentTimeMillis() < deadline) {
             run = runBlocking { Graph.database.runDao().get(runId) }

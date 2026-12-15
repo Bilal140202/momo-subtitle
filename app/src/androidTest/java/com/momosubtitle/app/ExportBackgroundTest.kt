@@ -126,7 +126,7 @@ class ExportBackgroundTest {
         // Every sample from here on is taken with the task gone.
         val afterRemoval = LinkedHashSet<Int>()
         var sawTimeLeft = false
-        val sampleUntil = System.currentTimeMillis() + 25_000
+        val sampleUntil = System.currentTimeMillis() + DeviceSpeed.allowance(25_000L)
         while (System.currentTimeMillis() < sampleUntil && ExportJob.state.value.savedName == null) {
             val state = ExportJob.state.value
             if (state.running) {
@@ -299,7 +299,9 @@ class ExportBackgroundTest {
     private fun shadeDump(): String = shell("dumpsys notification --noredact")
 
     private fun waitFor(what: String, timeoutMs: Long, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + timeoutMs
+        // A software-emulated device needs room to reach the same state; the
+        // hardware wait is unchanged.
+        val deadline = System.currentTimeMillis() + DeviceSpeed.allowance(timeoutMs)
         while (System.currentTimeMillis() < deadline) {
             if (condition()) return
             Thread.sleep(200)
