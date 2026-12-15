@@ -19,6 +19,7 @@ import com.momosubtitle.core.models.ModelRepository
 import com.momosubtitle.core.models.ModelRouting
 import com.momosubtitle.core.speech.WhisperEngine
 import com.momosubtitle.core.storage.MomoPaths
+import com.momosubtitle.core.subtitles.CaptionLine
 import com.momosubtitle.core.translation.CaptionLanguages
 import com.momosubtitle.core.translation.Translation
 import com.momosubtitle.core.translation.Translator
@@ -298,6 +299,9 @@ class TranscriptionJobManager(
                 suspend fun translateChunkCaptions(chunkIndex: Int, detected: String?) {
                     if (!wantsTranslation || liveTranslationError != null) return
                     val source = when {
+                        // Hinglish is Hindi to the translator; "hinglish" is not a
+                        // language any engine knows.
+                        run.language == CaptionLine.HINGLISH -> "hi"
                         run.language.isNotBlank() && run.language != CaptionLanguages.AUTO -> run.language
                         !detected.isNullOrBlank() && detected != "unknown" -> detected
                         else -> database.runDao().get(runId)?.detectedLanguage
@@ -419,7 +423,10 @@ class TranscriptionJobManager(
                                 seq = chunk.index * 1_000_000 + i,
                                 startMs = chunk.startMs + s.startMs,
                                 endMs = chunk.startMs + s.endMs,
-                                englishText = "",
+                                // Hinglish: the caption is the Roman line, the
+                                // spoken line keeps what whisper wrote, so a
+                                // re-translation still starts from the original.
+                                englishText = CaptionLine.forRun(run.language, spoken),
                                 originalText = spoken,
                                 sourceChunk = chunk.index
                             )
@@ -520,7 +527,10 @@ class TranscriptionJobManager(
         val run = database.runDao().get(runId) ?: return
         val target = run.targetLanguage
         if (!CaptionLanguages.needsTranslation(target)) return
-        val source = if (run.language.isNotBlank() && run.language != CaptionLanguages.AUTO) {
+        val source = if (run.language == CaptionLine.HINGLISH) {
+            // Hinglish is Hindi to the translator.
+            "hi"
+        } else if (run.language.isNotBlank() && run.language != CaptionLanguages.AUTO) {
             run.language
         } else {
             run.detectedLanguage ?: CaptionLanguages.AUTO
