@@ -131,6 +131,17 @@ fun EditorScreen(runId: String, onBack: () -> Unit) {
             }
         }
         exoPlayer.addListener(listener)
+        // The listener writes Compose state, and it used to outlive the screen.
+        // Releasing the player in onDispose fires a state change, the listener
+        // wrote playerDurationMs, and that write landed in a composition that was
+        // being disposed - which is where the slot-table crash at teardown came
+        // from. Removing it here means nothing of ours is listening by the time
+        // the composition goes.
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            exoPlayer.removeListener(listener)
+        }
     }
 
     // The preview takes the shape of the video it is showing. A 9:16 short in a
