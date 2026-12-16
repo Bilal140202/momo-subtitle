@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -86,7 +87,8 @@ fun HomeScreen(
     onStartProject: () -> Unit,
     onOpenRun: (String) -> Unit,
     onOpenStudio: (String) -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenBatch: () -> Unit = {}
 ) {
     val db = Graph.database
     val runs by db.runDao().observeRecent(50).collectAsState(initial = emptyList())
@@ -166,6 +168,19 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false
+                        )
+                    }
+                    // The batch queue: many clips, one set of choices. It lives
+                    // behind its own button because it is a different way of
+                    // working, not a different way of starting one video.
+                    IconButton(
+                        onClick = onOpenBatch,
+                        modifier = Modifier.testTag("open-batch")
+                    ) {
+                        Icon(
+                            Icons.Filled.List,
+                            contentDescription = "Batch queue",
+                            tint = Slate400
                         )
                     }
                     IconButton(onClick = onOpenSettings) {

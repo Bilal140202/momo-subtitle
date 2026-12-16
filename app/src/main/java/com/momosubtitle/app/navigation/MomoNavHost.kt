@@ -56,6 +56,7 @@ object Routes {
     const val PROCESSING = "processing/{runId}"
     const val EDITOR = "editor/{runId}"
     const val EXPORT = "export/{runId}"
+    const val BATCH = "batch"
 
     fun processing(runId: String) = "processing/$runId"
     fun editor(runId: String) = "editor/$runId"
@@ -110,7 +111,8 @@ fun MomoRoot(initialMediaUri: String? = null) {
                     onStartProject = { navController.navigate(Routes.IMPORT) },
                     onOpenRun = { runId -> navController.navigate(Routes.processing(runId)) },
                     onOpenStudio = { runId -> navController.navigate(Routes.editor(runId)) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenBatch = { navController.navigate(Routes.BATCH) }
                 )
             }
             composable(Routes.MODELS) { ModelsScreen() }
@@ -137,6 +139,9 @@ fun MomoRoot(initialMediaUri: String? = null) {
             composable(Routes.EDITOR) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()
                 EditorScreen(runId = runId, onBack = { navController.popBackStack() })
+            }
+            composable(Routes.BATCH) {
+                com.momosubtitle.app.batch.BatchScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.EXPORT) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()
