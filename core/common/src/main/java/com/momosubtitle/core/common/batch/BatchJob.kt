@@ -46,6 +46,25 @@ object BatchJob {
     @Volatile
     var pendingRequest: BatchRequest? = null
 
+    /**
+     * Takes the lock for a new run, or says why it cannot have one.
+     *
+     * A second batch started while one is walking would replace the first one's
+     * list - the state is a single object - so the second is turned away with a
+     * plain reason rather than silently costing someone an hour of work. Returns
+     * null when the request was taken.
+     */
+    @Synchronized
+    fun claim(request: BatchRequest): String? {
+        if (_state.value.running || pendingRequest != null) {
+            val reason = "A batch is already running. Let it finish, or stop it first."
+            _state.value = _state.value.copy(message = reason)
+            return reason
+        }
+        pendingRequest = request
+        return null
+    }
+
     fun begin(items: List<BatchItem>) {
         _state.value = State(running = true, items = items, currentName = null, message = null)
     }

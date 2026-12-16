@@ -63,8 +63,10 @@
                 android:resource="@xml/momo_paths" />
         </provider>
 
+        <!-- Declared in both editions; the class exists only in the paid build,
+             where the queue lives. Inert in the free build. -->
         <service
-            android:name=".service.BatchService"
+            android:name="com.momosubtitle.app.batch.BatchService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

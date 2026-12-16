@@ -56,6 +56,27 @@ android {
         }
     }
 
+    /**
+     * Two editions, one difference: the paid build adds the batch queue.
+     *
+     * The queue's code lives in its own source set and is only compiled when the
+     * build asks for it, so the free APK does not contain it:
+     *
+     *   ./gradlew assembleRelease                  -> the free edition, as today
+     *   ./gradlew -Pedition=paid assembleRelease   -> the paid edition
+     *
+     * Deliberately not product flavours: flavours rename every variant
+     * (freeDebug, paidRelease), which would break the release workflow's task
+     * names and the device gate's APK paths, and those belong to someone else.
+     */
+    val paidEdition = (findProperty("edition") as String?)?.equals("paid", ignoreCase = true) == true
+    sourceSets.getByName("main") {
+        java.srcDirs(
+            "src/main/java",
+            if (paidEdition) "src/paid/java" else "src/free/java"
+        )
+    }
+
     defaultConfig {
         applicationId = "com.momosubtitle.app"
         minSdk = libs.versions.minSdk.get().toInt()

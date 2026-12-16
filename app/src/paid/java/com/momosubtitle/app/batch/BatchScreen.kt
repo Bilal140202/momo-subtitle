@@ -244,5 +244,5 @@ private fun readFolder(context: android.content.Context, uri: Uri): Pair<String,
 /** One place that starts the service, so the screen does not import a Service. */
 private object BatchServiceStarter {
     fun start(context: android.content.Context, request: BatchRequest) =
-        com.momosubtitle.app.service.BatchService.start(context, request)
+        BatchService.start(context, request)
 }

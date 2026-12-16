@@ -88,7 +88,9 @@ fun HomeScreen(
     onOpenRun: (String) -> Unit,
     onOpenStudio: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onOpenBatch: () -> Unit = {}
+    onOpenBatch: () -> Unit = {},
+    /** The free edition has no queue, so it has no button for one. */
+    showBatch: Boolean = true
 ) {
     val db = Graph.database
     val runs by db.runDao().observeRecent(50).collectAsState(initial = emptyList())
@@ -173,7 +175,7 @@ fun HomeScreen(
                     // The batch queue: many clips, one set of choices. It lives
                     // behind its own button because it is a different way of
                     // working, not a different way of starting one video.
-                    IconButton(
+                    if (showBatch) IconButton(
                         onClick = onOpenBatch,
                         modifier = Modifier.testTag("open-batch")
                     ) {

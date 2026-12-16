@@ -1,4 +1,4 @@
-package com.momosubtitle.app.service
+package com.momosubtitle.app.batch
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -12,7 +12,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
-import com.momosubtitle.app.R
 import com.momosubtitle.core.common.AppServicesBridge
 import com.momosubtitle.core.common.Graph
 import com.momosubtitle.core.common.batch.BatchItem
@@ -264,7 +263,7 @@ class BatchService : Service() {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Momo Subtitle batch")
             .setContentText(text)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
@@ -275,7 +274,7 @@ class BatchService : Service() {
             NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
@@ -299,7 +298,7 @@ class BatchService : Service() {
                 NotificationCompat.Builder(this, CHANNEL_ID)
                     .setContentTitle("Batch finished")
                     .setContentText(message)
-                    .setSmallIcon(R.drawable.ic_notification)
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
                     .setAutoCancel(true)
                     .build()
             )
@@ -324,14 +323,20 @@ class BatchService : Service() {
         private const val MAX_RUN_MILLIS = 6L * 60L * 60L * 1000L
         const val ACTION_CANCEL = "com.momosubtitle.app.action.CANCEL_BATCH"
 
-        fun start(context: Context, request: BatchRequest) {
-            BatchJob.pendingRequest = request
+        /**
+         * Starts a run, or refuses one. Returns false when a batch is already
+         * running; [BatchJob.claim] has then put the reason in the state the
+         * screen shows, and nothing is started.
+         */
+        fun start(context: Context, request: BatchRequest): Boolean {
+            if (BatchJob.claim(request) != null) return false
             val intent = Intent(context, BatchService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)
             }
+            return true
         }
 
         fun cancel(context: Context) {

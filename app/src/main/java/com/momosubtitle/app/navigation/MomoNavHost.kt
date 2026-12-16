@@ -112,7 +112,8 @@ fun MomoRoot(initialMediaUri: String? = null) {
                     onOpenRun = { runId -> navController.navigate(Routes.processing(runId)) },
                     onOpenStudio = { runId -> navController.navigate(Routes.editor(runId)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenBatch = { navController.navigate(Routes.BATCH) }
+                    onOpenBatch = { navController.navigate(Routes.BATCH) },
+                    showBatch = com.momosubtitle.app.batch.BATCH_QUEUE_AVAILABLE
                 )
             }
             composable(Routes.MODELS) { ModelsScreen() }
@@ -141,7 +142,7 @@ fun MomoRoot(initialMediaUri: String? = null) {
                 EditorScreen(runId = runId, onBack = { navController.popBackStack() })
             }
             composable(Routes.BATCH) {
-                com.momosubtitle.app.batch.BatchScreen(onBack = { navController.popBackStack() })
+                com.momosubtitle.app.batch.BatchEntry(onBack = { navController.popBackStack() })
             }
             composable(Routes.EXPORT) { entry ->
                 val runId = entry.arguments?.getString("runId").orEmpty()
