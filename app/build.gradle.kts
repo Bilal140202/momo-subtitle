@@ -55,8 +55,8 @@ android {
         // without touching the catalog. Normal releases leave it unset.
         targetSdk = (findProperty("momoTargetSdk") as String?)?.toInt()
             ?: libs.versions.targetSdk.get().toInt()
-        versionCode = 18
-        versionName = "0.9.3"
+        versionCode = 19
+        versionName = "0.9.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
