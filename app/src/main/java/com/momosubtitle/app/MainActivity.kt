@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
             }
             MomoSubtitleTheme(darkTheme = dark) {
                 MomoRoot(initialMediaUri = incoming)
+                UpdatePrompt()
             }
         }
     }
